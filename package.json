@@ -1,0 +1,14 @@
+{
+  "name": "keychain-ar",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "serve": "node scripts/serve.mjs"
+  },
+  "dependencies": {
+    "@pixiv/three-vrm": "3.6.1",
+    "mind-ar": "1.2.5",
+    "three": "0.160.1"
+  }
+}

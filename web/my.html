@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>マイキーホルダー</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <h1>マイキーホルダー</h1>
+    <a class="pill" id="toView" href="./">キーホルダー</a>
+  </header>
+  <main>
+    <div id="pickNote" class="card hidden"><b>注文画面で使うキャラを選んでください。</b><div class="muted">選んだら「このキャラで注文画面に戻る」を押します。</div></div>
+
+    <section id="s-login" class="card center hidden">
+      <p class="big">VRoid Hubでログイン</p>
+      <p class="muted">自分のキャラをキーホルダーに出すには、VRoid Hubのアカウントでログインします。</p>
+      <button id="loginBtn" class="btn btn-primary">VRoid Hubでログイン</button>
+      <p class="err" id="loginErr"></p>
+    </section>
+
+    <section id="s-main" class="hidden" style="display:flex;flex-direction:column;gap:14px">
+      <div id="requests"></div>
+
+      <div class="card">
+        <div class="row">
+          <img class="thumb" id="avatarThumb" alt="">
+          <div class="grow">
+            <div class="muted">アバター</div>
+            <div class="big" id="avatarName">未設定</div>
+            <div class="muted">他の人には、毎回あなたが「見せる」を押したときだけ見えます</div>
+          </div>
+        </div>
+        <button id="changeAvatar" class="btn btn-ghost" style="width:100%;margin-top:12px">アバターを変える</button>
+        <button id="pickBack" class="btn btn-primary hidden" style="margin-top:10px">このキャラで注文画面に戻る</button>
+        <p class="muted hidden" id="pickDone">注文画面に戻ってください。この画面は閉じてかまいません。</p>
+      </div>
+
+      <div class="card hidden" id="picker">
+        <div class="big">キャラを選ぶ</div>
+        <p class="muted">VRoid Hubにアップロードした自分のキャラから選びます。</p>
+        <div class="list" id="charaList"></div>
+        <button id="moreChara" class="btn btn-ghost btn-small hidden" style="margin-top:10px">もっと見る</button>
+        <p class="err" id="pickerErr"></p>
+        <div class="row" style="margin-top:12px">
+          <button id="pickCancel" class="btn btn-ghost grow">やめる</button>
+          <button id="pickSave" class="btn btn-primary grow" disabled>このキャラにする</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="big">キーホルダー</div>
+        <div id="keychains" class="muted">まだありません。受付フォームで「ARキャラ」を選んで注文すると、ここに出ます。</div>
+        <a id="view3d" class="btn btn-ghost" style="width:100%;margin-top:12px" href="./">3Dで見る</a>
+      </div>
+
+      <div class="card" id="allowedCard">
+        <div class="big">いま見せている人</div>
+        <div id="allowed" class="muted">いません</div>
+      </div>
+
+      <p class="muted center">「見たい」が来たら、この画面で答えます。開いたままにしておくと自動で出ます。</p>
+      <button id="logout" class="btn btn-ghost btn-small" style="align-self:center">ログアウト</button>
+    </section>
+
+    <section id="demo" class="card demo hidden">
+      <h2>デモ用（サーバーなしで試す）</h2>
+      <label>VRMファイル（キャラとして追加）<input type="file" id="demoVrm" accept=".vrm"></label>
+      <label>キーホルダー表面の画像 <input type="file" id="demoFront" accept="image/*"></label>
+      <label>キーホルダー裏面の画像（任意） <input type="file" id="demoBack" accept="image/*"></label>
+      <button id="demoAddKc" class="btn btn-ghost btn-small">キーホルダーを追加</button>
+      <button id="demoReset" class="btn btn-danger btn-small">デモをリセット</button>
+      <p>他の人として見る： <a href="./?u=demo&as=other" target="_blank">別タブで開く</a>（「見たい」がこの画面に届きます）</p>
+    </section>
+  </main>
+</div>
+<script type="module" src="js/my.js"></script>
+</body>
+</html>

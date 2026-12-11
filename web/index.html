@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>キーホルダー</title>
+<link rel="stylesheet" href="css/app.css">
+<script type="importmap">
+{ "imports": {
+  "three": "./vendor/three/three.module.js",
+  "three/addons/": "./vendor/three/addons/",
+  "@pixiv/three-vrm": "./vendor/three-vrm/three-vrm.module.min.js"
+} }
+</script>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <h1>キーホルダー</h1>
+    <a class="pill" href="my.html">マイキーホルダー</a>
+  </header>
+  <main>
+    <div id="demoNote" class="card demo hidden">デモモードです（サーバーにつないでいません）。<a id="asOtherLink" href="#">他の人として見る</a></div>
+
+    <section id="s-loading" class="card center"><div class="spinner"></div><p class="muted">読み込み中…</p></section>
+
+    <section id="s-unknown" class="card center hidden">
+      <p class="big">まだ使えないキーホルダーです</p>
+      <p class="muted">持ち主がキャラを設定すると見られるようになります。</p>
+    </section>
+
+    <section id="s-waiting" class="card center hidden">
+      <div class="spinner"></div>
+      <p class="big">持ち主に確認しています</p>
+      <p class="muted">持ち主が「見せる」を押すと、ここに表示されます。<br>この画面を開いたままお待ちください。</p>
+    </section>
+
+    <section id="s-denied" class="card center hidden">
+      <p class="big">表示できません</p>
+      <p class="muted" id="deniedMsg">持ち主が今回は見せませんでした。</p>
+      <button id="askAgain" class="btn btn-ghost">もう一度たのむ</button>
+    </section>
+
+    <section id="s-busy" class="card center hidden">
+      <p class="big">いま混み合っています</p>
+      <p class="muted">少し待ってから、もう一度タッチしてください。</p>
+    </section>
+
+    <section id="s-error" class="card center hidden">
+      <p class="big">うまく開けませんでした</p>
+      <p class="err" id="errMsg"></p>
+      <button class="btn btn-ghost" onclick="location.reload()">もう一度読み込む</button>
+    </section>
+
+    <section id="s-show" class="hidden">
+      <div class="stage">
+        <canvas id="stage"></canvas>
+        <div class="hint">ドラッグで回転</div>
+        <div class="loading" id="stageLoading"><div><div class="spinner"></div><span id="stageProgress">モデルを読み込み中…</span></div></div>
+        <div class="rot"><button class="btn btn-ghost btn-small" id="rotL">↺</button><button class="btn btn-ghost btn-small" id="rotR">↻</button></div>
+      </div>
+      <div class="card" style="margin-top:14px">
+        <div class="row">
+          <img class="thumb" id="avatarThumb" alt="">
+          <div class="grow">
+            <div class="big" id="avatarName"></div>
+            <div class="muted" id="showSub"></div>
+          </div>
+        </div>
+      </div>
+      <a id="arBtn" class="btn btn-primary" style="margin-top:14px" href="#">ARで見る</a>
+      <details class="license" id="license" style="margin-top:14px"><summary>モデルデータ利用条件</summary><table id="licenseTable"></table></details>
+    </section>
+  </main>
+</div>
+<script type="module" src="js/view.js"></script>
+</body>
+</html>

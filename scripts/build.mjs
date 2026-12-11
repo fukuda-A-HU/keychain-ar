@@ -1,0 +1,45 @@
+// web/ を site/ にコピーし、使うライブラリを site/vendor/ に入れる（CDN を使わない）
+// 使い方: npm ci && npm run build   （KAR_API_URL を渡すと config.js の API_URL を差し替える）
+import { cpSync, mkdirSync, rmSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const out = join(root, 'site');
+const nm = join(root, 'node_modules');
+
+rmSync(out, { recursive: true, force: true });
+cpSync(join(root, 'web'), out, { recursive: true });
+
+const vendor = [
+  ['three/build/three.module.js', 'three/three.module.js'],
+  ['three/examples/jsm/loaders/GLTFLoader.js', 'three/addons/loaders/GLTFLoader.js'],
+  ['three/examples/jsm/utils/BufferGeometryUtils.js', 'three/addons/utils/BufferGeometryUtils.js'],
+  ['three/examples/jsm/controls/OrbitControls.js', 'three/addons/controls/OrbitControls.js'],
+  ['three/examples/jsm/renderers/CSS3DRenderer.js', 'three/addons/renderers/CSS3DRenderer.js'],
+  ['three/LICENSE', 'three/LICENSE'],
+  ['@pixiv/three-vrm/lib/three-vrm.module.min.js', 'three-vrm/three-vrm.module.min.js'],
+  ['@pixiv/three-vrm/LICENSE', 'three-vrm/LICENSE'],
+  ['mind-ar/dist/mindar-image-three.prod.js', 'mind-ar/mindar-image-three.prod.js'],
+  ['mind-ar/dist/mindar-image.prod.js', 'mind-ar/mindar-image.prod.js'],
+  ['mind-ar/dist/controller-mGt1s8dJ.js', 'mind-ar/controller-mGt1s8dJ.js'],
+  ['mind-ar/dist/ui-fBadYuor.js', 'mind-ar/ui-fBadYuor.js'],
+  ['mind-ar/LICENSE', 'mind-ar/LICENSE'],
+];
+for (const [from, to] of vendor) {
+  const src = join(nm, from);
+  if (!existsSync(src)) {
+    if (from.endsWith('LICENSE')) continue;
+    throw new Error('見つかりません: ' + src + '（npm ci を先に実行してください）');
+  }
+  const dst = join(out, 'vendor', to);
+  mkdirSync(dirname(dst), { recursive: true });
+  cpSync(src, dst);
+}
+
+if (process.env.KAR_API_URL) {
+  const p = join(out, 'js', 'config.js');
+  const s = readFileSync(p, 'utf8').replace(/API_URL:\s*'[^']*'/, `API_URL: '${process.env.KAR_API_URL}'`);
+  writeFileSync(p, s);
+}
+console.log('site/ を作りました');
