@@ -402,7 +402,11 @@ function linkKeychain_(d) {
     keychainId: keychainId, userId: userId, receiptNo: String(d.receiptNo || ''),
     frontFileId: frontFileId, backFileId: backFileId, createdAt: new Date()
   });
-  return { status: 'ok', keychainId: keychainId, userId: userId, viewUrl: appUrl_() + '?u=' + userId };
+  const u = table_('users').find('userId', userId) || {};
+  return {
+    status: 'ok', keychainId: keychainId, userId: userId,
+    characterName: u.characterName || '', viewUrl: appUrl_() + '?u=' + userId
+  };
 }
 
 // ───────────── VRoid Hub API ─────────────
