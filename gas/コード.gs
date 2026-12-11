@@ -355,7 +355,7 @@ function effectiveStatus_(r, now) {
 
 /**
  * 受付フォームの「ARキャラ（任意）」で、ログインしてキャラを選んだあとに my.html が呼ぶ。
- * フォームが作った token にこのユーザーを結びつける（10 分）。
+ * フォームが作った token にこのユーザーを結びつける（30 分）。
  */
 function pickDone_(d) {
   const user = requireUser_(d.sid);
@@ -397,6 +397,7 @@ function linkKeychain_(d) {
   if (!frontFileId) return { status: 'error', message: '表面の画像がありません' };
   const backFileId = save(d.imageBack, 'back');
   const keychainId = randomId_(10).toLowerCase();
+  CacheService.getScriptCache().remove('pk_' + token);   // 同じ選択で二重に登録しない
   table_('keychains').append({
     keychainId: keychainId, userId: userId, receiptNo: String(d.receiptNo || ''),
     frontFileId: frontFileId, backFileId: backFileId, createdAt: new Date()
