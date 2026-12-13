@@ -55,6 +55,8 @@ function renderMe() {
   else $('avatarThumb').removeAttribute('src');
   $('toView').href = './?u=' + encodeURIComponent(me.user.userId);
   $('view3d').href = './?u=' + encodeURIComponent(me.user.userId);
+  // ?demo=1 のときだけ、標準マーカーのデモ用キーホルダーを作れる
+  $('demoKcCard').classList.toggle('hidden', DEMO || new URLSearchParams(location.search).get('demo') !== '1');
   const kc = me.keychains || [];
   if (kc.length) {
     $('keychains').replaceChildren(...kc.map((k) => {
@@ -188,3 +190,28 @@ function setupDemo() {
 }
 
 start();
+
+// ───── デモ用キーホルダー（my.html?demo=1） ─────
+async function toDataUrl(url) {
+  const blob = await (await fetch(url)).blob();
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(blob);
+  });
+}
+$('demoKcBtn').onclick = async () => {
+  $('demoKcBtn').disabled = true;
+  $('demoKcErr').textContent = '';
+  try {
+    const r = await api.demoKeychain(await toDataUrl('markers/demo-front.png'), await toDataUrl('markers/demo-back.png'));
+    $('demoKcView').href = r.viewUrl;
+    $('demoKcView').classList.remove('hidden');
+    me = await api.me();
+    renderMe();
+  } catch (e) {
+    $('demoKcErr').textContent = e.message;
+  }
+  $('demoKcBtn').disabled = false;
+};

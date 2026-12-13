@@ -53,6 +53,18 @@
         <a id="view3d" class="btn btn-ghost" style="width:100%;margin-top:12px" href="./">3Dで見る</a>
       </div>
 
+      <div class="card hidden" id="demoKcCard">
+        <div class="big">デモ用キーホルダー</div>
+        <p class="muted">標準のARマーカー（表・裏）を印刷したキーホルダーとして登録し、あなたのアバターがARで出るか試せます。注文とは関係ありません。</p>
+        <div class="row" style="gap:8px;margin-top:8px">
+          <a href="markers/demo-front.png" target="_blank" class="grow"><img src="markers/demo-front.png" alt="表のマーカー" style="width:100%;border:1px solid var(--line);border-radius:8px"></a>
+          <a href="markers/demo-back.png" target="_blank" class="grow"><img src="markers/demo-back.png" alt="裏のマーカー" style="width:100%;border:1px solid var(--line);border-radius:8px"></a>
+        </div>
+        <button id="demoKcBtn" class="btn btn-primary" style="margin-top:12px">このマーカーでデモ用を作る</button>
+        <p class="err" id="demoKcErr"></p>
+        <a id="demoKcView" class="btn btn-ghost hidden" style="width:100%;margin-top:8px" href="./">デモ用のキャラのページを開く</a>
+      </div>
+
       <div class="card" id="allowedCard">
         <div class="big">いま見せている人</div>
         <div id="allowed" class="muted">いません</div>

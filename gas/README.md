@@ -40,4 +40,5 @@ VRoid Hub のトークンは Script Properties（`tok_ユーザーID`）に保�
 | `pending` / `answer` / `revoke` | 持ち主 | 「見たい」の一覧 / 返事 / 見せるのをやめる |
 | `pick_done` | pick.html | ログインしたユーザーを、フォームが作ったトークンに結びつける |
 | `pick_status` / `pick_characters` / `pick_set` | 受付フォーム | トークンでログイン済みかを見る / キャラ一覧 / キャラを選ぶ |
+| `demo_keychain` | my.html?demo=1 | ログインした本人が、標準マーカーでデモ用キーホルダーを作る（受付番号 DEMO、1人3件まで） |
 | `link_keychain` | 受付フォームの GAS | 注文が済んだキーホルダーの表・裏画像と、お客さんのリンク（`linkUrl`、任意・http/https のみ）を登録（`LINK_SECRET`）。返す `viewUrl`（`?u=…&k=…`）をタグに書く |
