@@ -2,7 +2,7 @@
 export const CONFIG = {
   // GAS ウェブアプリの /exec URL（gas/README.md）。ビルド時に KAR_API_URL でも差し替えられる
   API_URL: '',
-  // 受付フォームから来たとき、「注文画面に戻る」で戻ってよいページのオリジン（このサイト自身はいつでも可）
+  // 受付フォームから来たとき（pick.html）、ログイン後に戻ってよいページのオリジン（このサイト自身はいつでも可）
   RETURN_ORIGINS: ['https://fukuda-a-hu.github.io', 'https://print-form.a-kun-xr.com'],
   // 「見たい」の返事を待つあいだ、何秒ごとに確かめるか
   POLL_SEC: 3,
