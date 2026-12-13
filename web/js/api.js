@@ -29,7 +29,7 @@ const real = {
   logout: async () => { try { await call('logout', { sid: sid() }); } finally { clearSession(); } },
   characters: (maxId) => call('characters', { sid: sid(), maxId }),
   setAvatar: (characterId) => call('set_avatar', { sid: sid(), characterId }),
-  view: (u, again = false) => call('view', { u, sid: sid(), vid: vid(), again }),
+  view: (u, again = false, k = '') => call('view', { u, k, sid: sid(), vid: vid(), again }),
   modelUrl: (u) => call('model_url', { u, sid: sid(), vid: vid() }).then((r) => r.url),
   markerImages: (u) => call('marker_images', { u, sid: sid(), vid: vid() }),
   pending: () => call('pending', { sid: sid() }),
@@ -55,6 +55,24 @@ const demoIsOwner = () => load().loggedIn && !asOther();
 const demoCanView = (s) => demoIsOwner() || s.requests.some((r) => r.viewerId === vid() && statusOf(r) === 'approved');
 const err = (message, code) => Object.assign(new Error(message), { code });
 
+function demoViewState(u, again) {
+  const s = load();
+  if (u !== DEMO_USER) return { state: 'unknown' };
+  if (!s.avatar) return { state: 'unregistered' };
+  if (demoIsOwner()) return { state: 'own', avatar: s.avatar };
+  const mine = s.requests.filter((r) => r.viewerId === vid()).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const last = mine[0];
+  if (last) {
+    const st = statusOf(last);
+    if (st === 'approved') return { state: 'approved', avatar: s.avatar, expiresAt: last.expiresAt };
+    if (st === 'pending') return { state: 'waiting', expiresAt: last.expiresAt };
+    if (!again) return { state: st };
+  }
+  const now = Date.now();
+  s.requests.push({ requestId: randomId(16), viewerId: vid(), status: 'pending', createdAt: iso(now), answeredAt: '', expiresAt: iso(now + 5 * 60000) });
+  save(s);
+  return { state: 'waiting', expiresAt: iso(now + 5 * 60000) };
+}
 const demo = {
   loginUrl: async (back) => {
     const s = load(); s.loggedIn = true; save(s);
@@ -79,23 +97,11 @@ const demo = {
     save(s);
     return { user: { userId: DEMO_USER, avatar: s.avatar } };
   },
-  view: async (u, again = false) => {
-    const s = load();
-    if (u !== DEMO_USER) return { state: 'unknown' };
-    if (!s.avatar) return { state: 'unregistered' };
-    if (demoIsOwner()) return { state: 'own', avatar: s.avatar };
-    const mine = s.requests.filter((r) => r.viewerId === vid()).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    const last = mine[0];
-    if (last) {
-      const st = statusOf(last);
-      if (st === 'approved') return { state: 'approved', avatar: s.avatar, expiresAt: last.expiresAt };
-      if (st === 'pending') return { state: 'waiting', expiresAt: last.expiresAt };
-      if (!again) return { state: st };
-    }
-    const now = Date.now();
-    s.requests.push({ requestId: randomId(16), viewerId: vid(), status: 'pending', createdAt: iso(now), answeredAt: '', expiresAt: iso(now + 5 * 60000) });
-    save(s);
-    return { state: 'waiting', expiresAt: iso(now + 5 * 60000) };
+  view: async (u, again = false, k = '') => {
+    const r = demoViewState(u, again);
+    const kc = r.state !== 'unknown' && k ? load().keychains.find((x) => x.keychainId === k) : null;
+    if (kc && kc.linkUrl) r.link = kc.linkUrl;
+    return r;
   },
   modelUrl: async (u) => {
     const s = load();
@@ -150,12 +156,12 @@ const demo = {
     save(s);
     return id;
   },
-  addKeychain: async (front, back) => {
+  addKeychain: async (front, back, linkUrl = '') => {
     const s = load();
     const id = randomId(8);
     await idbSet(`demo_img_${id}_front`, await fileToDataUrl(front));
     if (back) await idbSet(`demo_img_${id}_back`, await fileToDataUrl(back));
-    s.keychains.push({ keychainId: id, receiptNo: 'DEMO-' + id.slice(0, 4), hasBack: !!back });
+    s.keychains.push({ keychainId: id, receiptNo: 'DEMO-' + id.slice(0, 4), hasBack: !!back, linkUrl: /^https?:\/\//i.test(linkUrl) ? linkUrl : '' });
     save(s);
   },
   reset: async () => { localStorage.removeItem('kar_demo'); },

@@ -34,9 +34,9 @@ VRoid Hub のトークンは Script Properties（`tok_ユーザーID`）に保�
 | `login_url` | 持ち主 | VRoid Hub の認可画面 URL。戻り先は `doGet` → `my.html#sid=…` |
 | `me` / `logout` | 持ち主 | 自分の情報 / ログアウト |
 | `characters` / `set_avatar` | 持ち主 | 自分のキャラ一覧 / アバターに設定 |
-| `view` | 誰でも | タッチしたとき。他の人なら「見たい」を作る（5 分） |
+| `view` | 誰でも | タッチしたとき。他の人なら「見たい」を作る（5 分）。`k`（キーホルダーID）があれば、お客さんが付けたリンクを `link` で返す（承認なしでも返す） |
 | `model_url` | 自分・承認された人 | VRM の一時URL（自分は通常、他の人はマルチプレイ用ライセンス） |
 | `marker_images` | 自分・承認された人 | AR のマーカー画像 |
 | `pending` / `answer` / `revoke` | 持ち主 | 「見たい」の一覧 / 返事 / 見せるのをやめる |
 | `pick_done` / `pick_status` | 受付フォーム | フォームが作ったトークンにユーザーを結びつける / 待つ |
-| `link_keychain` | 受付フォームの GAS | 注文が済んだキーホルダーの表・裏画像を登録（`LINK_SECRET`） |
+| `link_keychain` | 受付フォームの GAS | 注文が済んだキーホルダーの表・裏画像と、お客さんのリンク（`linkUrl`、任意・http/https のみ）を登録（`LINK_SECRET`）。返す `viewUrl`（`?u=…&k=…`）をタグに書く |
