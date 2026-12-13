@@ -67,6 +67,8 @@ const ACTIONS = {
   revoke: revoke_,
   pick_done: pickDone_,
   pick_status: pickStatus_,
+  pick_characters: pickCharacters_,
+  pick_set: pickSet_,
   link_keychain: linkKeychain_
 };
 
@@ -92,12 +94,12 @@ function loginUrl_(d) {
 /** VRoid Hub から戻ってきたところ。トークンを取り、ユーザーを作り、アプリに戻すページを返す */
 function oauthCallback_(p) {
   const appUrl = appUrl_();
-  if (p.error) return backPage_(appUrl + 'my.html', '', 'ログインをやめました');
   const cache = CacheService.getScriptCache();
-  const raw = cache.get('st_' + p.state);
+  const raw = p.state ? cache.get('st_' + p.state) : null;
   if (!raw) return backPage_(appUrl + 'my.html', '', 'ログインの有効時間が過ぎました。もう一度お試しください');
   cache.remove('st_' + p.state);
   const st = JSON.parse(raw);
+  if (p.error) return backPage_(st.back || (appUrl + 'my.html'), '', 'ログインをやめました');
 
   const tok = tokenRequest_({
     grant_type: 'authorization_code', code: p.code, code_verifier: st.v, redirect_uri: redirectUri_()
@@ -127,10 +129,11 @@ function oauthCallback_(p) {
 
 function backPage_(url, sid, message) {
   const href = url + (sid ? '#sid=' + encodeURIComponent(sid) : '');
+  const label = /\/pick\.html(\?|$)/.test(url) ? '戻る' : 'マイキーホルダーに戻る';
   const html = '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<div style="font-family:sans-serif;text-align:center;padding:48px 16px">' +
     '<p>' + escapeHtml_(message) + '</p>' +
-    '<p><a href="' + escapeHtml_(href) + '" target="_top" style="display:inline-block;padding:14px 28px;background:#5B3FE0;color:#fff;border-radius:999px;text-decoration:none">マイキーホルダーに戻る</a></p></div>' +
+    '<p><a href="' + escapeHtml_(href) + '" target="_top" style="display:inline-block;padding:14px 28px;background:#5B3FE0;color:#fff;border-radius:999px;text-decoration:none">' + escapeHtml_(label) + '</a></p></div>' +
     '<script>try{window.top.location.replace(' + JSON.stringify(href) + ')}catch(e){}</script>';
   return HtmlService.createHtmlOutput(html).setTitle('マイキーホルダー')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
@@ -156,9 +159,13 @@ function logout_(d) {
 /** 持ち主自身のキャラ一覧（VRoid Hub にアップロードしたもの） */
 function characters_(d) {
   const user = requireUser_(d.sid);
+  return listCharacters_(user.userId, d.maxId);
+}
+
+function listCharacters_(userId, maxId) {
   const q = { count: 30 };
-  if (d.maxId) q.max_id = d.maxId;
-  const res = hubGet_('/api/account/character_models?' + toQuery_(q), accessToken_(user.userId));
+  if (maxId) q.max_id = maxId;
+  const res = hubGet_('/api/account/character_models?' + toQuery_(q), accessToken_(userId));
   let next = '';
   if (res._links && res._links.next && res._links.next.href) {
     const m = String(res._links.next.href).match(/[?&]max_id=([^&]+)/);
@@ -177,8 +184,13 @@ function characters_(d) {
 
 function setAvatar_(d) {
   const user = requireUser_(d.sid);
+  const r = setAvatarFor_(user, d.characterId);
+  return r.status === 'ok' ? { status: 'ok', user: publicUser_(r.user) } : r;
+}
+
+function setAvatarFor_(user, characterId) {
   // 一覧に本当にあるキャラかを確かめてから保存する（ブラウザの値をそのまま信じない）
-  const found = findOwnCharacter_(user.userId, String(d.characterId || ''));
+  const found = findOwnCharacter_(user.userId, String(characterId || ''));
   if (!found) return { status: 'error', message: 'このキャラは選べません' };
   table_('users').update(user._row, {
     characterId: found.id,
@@ -187,7 +199,7 @@ function setAvatar_(d) {
     license: JSON.stringify(found.license || {}),
     updatedAt: new Date()
   });
-  return { status: 'ok', user: publicUser_(table_('users').find('userId', user.userId)) };
+  return { status: 'ok', user: table_('users').find('userId', user.userId) };
 }
 
 function findOwnCharacter_(userId, characterId) {
@@ -375,27 +387,59 @@ function effectiveStatus_(r, now) {
 
 // ───────────── 受付フォームとのつなぎ ─────────────
 
+const PICK_SEC = 1800;   // 受付フォームのキャラ選びが続く時間（秒）。使うたびに延びる
+
 /**
- * 受付フォームの「ARキャラ（任意）」で、ログインしてキャラを選んだあとに my.html が呼ぶ。
- * フォームが作った token にこのユーザーを結びつける（30 分）。
+ * 受付フォームの「ARキャラ（任意）」でログインしたあと、pick.html が呼ぶ。
+ * フォームが作った token にこのユーザーを結びつける。キャラはこのあとフォームの中で選ぶ。
  */
 function pickDone_(d) {
   const user = requireUser_(d.sid);
-  if (!user.characterId) return { status: 'error', message: '先にキャラを選んでください' };
   const token = String(d.token || '');
-  if (!/^[A-Za-z0-9_-]{16,64}$/.test(token)) return { status: 'error', message: 'token が不正です' };
-  CacheService.getScriptCache().put('pk_' + token, user.userId, 1800);
+  if (!validPickToken_(token)) return { status: 'error', message: 'token が不正です' };
+  CacheService.getScriptCache().put('pk_' + token, user.userId, PICK_SEC);
   return { status: 'ok' };
 }
 
-/** 受付フォームが待ちながら呼ぶ。結びついていればキャラ名とサムネだけ返す */
-function pickStatus_(d) {
-  const token = String(d.token || '');
-  const userId = /^[A-Za-z0-9_-]{16,64}$/.test(token) ? CacheService.getScriptCache().get('pk_' + token) : null;
-  if (!userId) return { status: 'ok', done: false };
+function validPickToken_(token) { return /^[A-Za-z0-9_-]{16,64}$/.test(token); }
+
+/** token に結びついたユーザー。使うたびに有効時間を延ばす */
+function pickUser_(token) {
+  token = String(token || '');
+  if (!validPickToken_(token)) return null;
+  const cache = CacheService.getScriptCache();
+  const userId = cache.get('pk_' + token);
+  if (!userId) return null;
   const u = table_('users').find('userId', userId);
+  if (u) cache.put('pk_' + token, userId, PICK_SEC);
+  return u;
+}
+
+/** 受付フォームが呼ぶ。ログイン済みなら、いま選ばれているキャラの名前とサムネだけ返す */
+function pickStatus_(d) {
+  const u = pickUser_(d.token);
   if (!u) return { status: 'ok', done: false };
-  return { status: 'ok', done: true, userId: userId, characterName: u.characterName, characterThumb: u.characterThumb };
+  return {
+    status: 'ok', done: true, userId: u.userId, userName: u.name || '',
+    hasCharacter: !!u.characterId, characterId: u.characterId || '',
+    characterName: u.characterName || '', characterThumb: u.characterThumb || ''
+  };
+}
+
+/** 受付フォームの中でキャラ一覧を出すため */
+function pickCharacters_(d) {
+  const u = pickUser_(d.token);
+  if (!u) return { status: 'error', code: 'pick', message: 'ログインの有効時間が過ぎました。もう一度ログインしてください' };
+  return listCharacters_(u.userId, d.maxId);
+}
+
+/** 受付フォームの中でキャラを選んだとき。持ち主のアバターとして保存する */
+function pickSet_(d) {
+  const u = pickUser_(d.token);
+  if (!u) return { status: 'error', code: 'pick', message: 'ログインの有効時間が過ぎました。もう一度ログインしてください' };
+  const r = setAvatarFor_(u, d.characterId);
+  if (r.status !== 'ok') return r;
+  return { status: 'ok', characterId: r.user.characterId, characterName: r.user.characterName || '', characterThumb: r.user.characterThumb || '' };
 }
 
 /**
@@ -406,8 +450,10 @@ function linkKeychain_(d) {
   const secret = PropertiesService.getScriptProperties().getProperty('LINK_SECRET');
   if (!secret || String(d.secret || '') !== secret) return { status: 'error', code: 'auth', message: '合言葉が違います' };
   const token = String(d.pickToken || '');
-  const userId = /^[A-Za-z0-9_-]{16,64}$/.test(token) ? CacheService.getScriptCache().get('pk_' + token) : null;
+  const userId = validPickToken_(token) ? CacheService.getScriptCache().get('pk_' + token) : null;
   if (!userId) return { status: 'error', code: 'pick', message: 'キャラ選択の有効時間が過ぎています' };
+  const owner = table_('users').find('userId', userId);
+  if (!owner || !owner.characterId) return { status: 'error', code: 'pick', message: 'キャラが選ばれていません' };
   const linkUrl = safeLink_(d.linkUrl);
   if (String(d.linkUrl || '').trim() && !linkUrl) return { status: 'error', code: 'link', message: 'リンクは http:// か https:// で始まる URL にしてください' };
   const folder = imageFolder_();

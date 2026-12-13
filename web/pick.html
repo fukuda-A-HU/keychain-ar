@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>ARキャラのログイン</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <h1>ARキャラ</h1>
+  </header>
+  <main>
+    <section id="s-login" class="card center hidden">
+      <p class="big">VRoid Hubでログイン</p>
+      <p class="muted">キーホルダーに出すキャラを選ぶため、VRoid Hubのアカウントでログインします。ログインすると注文画面に戻り、そこでキャラを選べます。</p>
+      <button id="loginBtn" class="btn btn-primary">VRoid Hubでログイン</button>
+      <p class="err" id="loginErr"></p>
+      <a id="noAr" class="hidden" style="display:inline-block;margin-top:14px" href="#">ARキャラなしで注文画面に戻る</a>
+    </section>
+
+    <section id="s-back" class="card center hidden">
+      <p class="big">注文画面に戻っています…</p>
+      <p class="err" id="backErr"></p>
+    </section>
+
+    <section id="s-bad" class="card center hidden">
+      <p class="big">注文画面から開いてください</p>
+      <p class="muted">このページは受付フォームの「ARキャラ」から使います。</p>
+    </section>
+  </main>
+</div>
+<script type="module" src="js/pick.js"></script>
+</body>
+</html>
