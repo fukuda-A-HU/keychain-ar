@@ -36,6 +36,7 @@ const real = {
   answer: (requestId, allow) => call('answer', { sid: sid(), requestId, allow }),
   revoke: (requestId) => call('revoke', { sid: sid(), requestId }),
   pickDone: (token) => call('pick_done', { sid: sid(), token }),
+  demoKeychain: (imageFront, imageBack) => call('demo_keychain', { sid: sid(), imageFront, imageBack }),
   isLoggedIn: () => !!sid(),
 };
 

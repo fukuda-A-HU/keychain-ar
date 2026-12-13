@@ -69,7 +69,8 @@ const ACTIONS = {
   pick_status: pickStatus_,
   pick_characters: pickCharacters_,
   pick_set: pickSet_,
-  link_keychain: linkKeychain_
+  link_keychain: linkKeychain_,
+  demo_keychain: demoKeychain_
 };
 
 // ───────────── ログイン ─────────────
@@ -456,16 +457,9 @@ function linkKeychain_(d) {
   if (!owner || !owner.characterId) return { status: 'error', code: 'pick', message: 'キャラが選ばれていません' };
   const linkUrl = safeLink_(d.linkUrl);
   if (String(d.linkUrl || '').trim() && !linkUrl) return { status: 'error', code: 'link', message: 'リンクは http:// か https:// で始まる URL にしてください' };
-  const folder = imageFolder_();
-  const save = (dataUrl, side) => {
-    const m = String(dataUrl || '').match(/^data:(image\/[\w.+-]+);base64,(.+)$/);
-    if (!m) return '';
-    const name = String(d.receiptNo || 'kc').replace(/[^\w-]/g, '_') + '_' + side + '.png';
-    return folder.createFile(Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], name)).getId();
-  };
-  const frontFileId = save(d.imageFront, 'front');
+  const frontFileId = saveKeychainImage_(d.imageFront, d.receiptNo, 'front');
   if (!frontFileId) return { status: 'error', message: '表面の画像がありません' };
-  const backFileId = save(d.imageBack, 'back');
+  const backFileId = saveKeychainImage_(d.imageBack, d.receiptNo, 'back');
   const keychainId = randomId_(10).toLowerCase();
   CacheService.getScriptCache().remove('pk_' + token);   // 同じ選択で二重に登録しない
   table_('keychains').append({
@@ -479,6 +473,39 @@ function linkKeychain_(d) {
     // タグに書く URL。k を付けると、そのキーホルダーのリンクも表示ページに出る
     viewUrl: appUrl_() + '?u=' + userId + '&k=' + keychainId
   };
+}
+
+function saveKeychainImage_(dataUrl, receiptNo, side) {
+  const m = String(dataUrl || '').match(/^data:(image\/[\w.+-]+);base64,(.+)$/);
+  if (!m) return '';
+  const name = String(receiptNo || 'kc').replace(/[^\w-]/g, '_') + '_' + side + '.png';
+  return imageFolder_().createFile(Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], name)).getId();
+}
+
+const DEMO_MAX = 3;   // 1人が作れるデモ用キーホルダーの数
+
+/**
+ * マイキーホルダー（my.html?demo=1）から、ログインした本人が試し用のキーホルダーを作る。
+ * 注文とは関係なく、受付番号は DEMO。画像はサイトに置いた標準マーカー（ブラウザが送る）
+ */
+function demoKeychain_(d) {
+  const user = requireUser_(d.sid);
+  if (!user.characterId) return { status: 'error', message: '先に「アバターを変える」でキャラを選んでください' };
+  const kcs = table_('keychains');
+  if (kcs.all().filter(r => r.userId === user.userId && r.receiptNo === 'DEMO').length >= DEMO_MAX) {
+    return { status: 'error', message: 'デモ用はもう ' + DEMO_MAX + ' 件あります' };
+  }
+  const tooBig = (x) => String(x || '').length > 3000000;
+  if (tooBig(d.imageFront) || tooBig(d.imageBack)) return { status: 'error', message: '画像が大きすぎます' };
+  const frontFileId = saveKeychainImage_(d.imageFront, 'DEMO', 'front');
+  if (!frontFileId) return { status: 'error', message: '表面の画像がありません' };
+  const backFileId = saveKeychainImage_(d.imageBack, 'DEMO', 'back');
+  const keychainId = randomId_(10).toLowerCase();
+  kcs.append({
+    keychainId: keychainId, userId: user.userId, receiptNo: 'DEMO',
+    frontFileId: frontFileId, backFileId: backFileId, createdAt: new Date(), linkUrl: ''
+  });
+  return { status: 'ok', keychainId: keychainId, viewUrl: appUrl_() + '?u=' + user.userId + '&k=' + keychainId };
 }
 
 // ───────────── VRoid Hub API ─────────────
