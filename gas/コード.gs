@@ -25,12 +25,13 @@ const REQUEST_WAIT_MIN = 5;      // 「見たい」に持ち主が答えられ�
 const VIEW_HOURS = 24;           // 承認されたあと見られる時間（時間）
 const MAX_PENDING_PER_OWNER = 5; // 持ち主ごとの未回答の「見たい」の上限
 const SESSION_DAYS = 30;         // ログインが続く日数
+const LINK_MAX = 500;            // お客さんが付けるリンクの最大文字数
 // ▲▲▲ 設定 ▲▲▲
 
 const HEADERS = {
   users: ['userId', 'vroidUserId', 'name', 'iconUrl', 'characterId', 'characterName', 'characterThumb', 'license', 'createdAt', 'updatedAt'],
   sessions: ['sid', 'userId', 'createdAt'],
-  keychains: ['keychainId', 'userId', 'receiptNo', 'frontFileId', 'backFileId', 'createdAt'],
+  keychains: ['keychainId', 'userId', 'receiptNo', 'frontFileId', 'backFileId', 'createdAt', 'linkUrl'],
   requests: ['requestId', 'ownerId', 'viewerId', 'status', 'createdAt', 'answeredAt', 'expiresAt']
 };
 
@@ -216,6 +217,27 @@ function findOwnCharacter_(userId, characterId) {
  * again: true なら、断られた・時間切れのあとにもう一度頼む
  */
 function view_(d) {
+  const r = viewState_(d);
+  const link = r.state === 'unknown' ? '' : keychainLink_(String(d.u || ''), String(d.k || ''));
+  if (link) r.link = link;
+  return r;
+}
+
+/** タグの URL の k（キーホルダーID）に、お客さんが付けたリンクがあれば返す。承認とは関係なく誰にでも見せる */
+function keychainLink_(userId, keychainId) {
+  if (!keychainId) return '';
+  const kc = table_('keychains').find('keychainId', keychainId);
+  if (!kc || kc.userId !== userId) return '';
+  return safeLink_(kc.linkUrl);
+}
+
+/** http / https のリンクだけ通す。それ以外は空にする */
+function safeLink_(url) {
+  const s = String(url || '').trim();
+  return (s.length <= LINK_MAX && /^https?:\/\/[^\s<>"]+$/i.test(s)) ? s : '';
+}
+
+function viewState_(d) {
   const owner = table_('users').find('userId', String(d.u || ''));
   if (!owner) return { status: 'ok', state: 'unknown' };
   if (!owner.characterId) return { status: 'ok', state: 'unregistered' };
@@ -386,6 +408,8 @@ function linkKeychain_(d) {
   const token = String(d.pickToken || '');
   const userId = /^[A-Za-z0-9_-]{16,64}$/.test(token) ? CacheService.getScriptCache().get('pk_' + token) : null;
   if (!userId) return { status: 'error', code: 'pick', message: 'キャラ選択の有効時間が過ぎています' };
+  const linkUrl = safeLink_(d.linkUrl);
+  if (String(d.linkUrl || '').trim() && !linkUrl) return { status: 'error', code: 'link', message: 'リンクは http:// か https:// で始まる URL にしてください' };
   const folder = imageFolder_();
   const save = (dataUrl, side) => {
     const m = String(dataUrl || '').match(/^data:(image\/[\w.+-]+);base64,(.+)$/);
@@ -400,12 +424,14 @@ function linkKeychain_(d) {
   CacheService.getScriptCache().remove('pk_' + token);   // 同じ選択で二重に登録しない
   table_('keychains').append({
     keychainId: keychainId, userId: userId, receiptNo: String(d.receiptNo || ''),
-    frontFileId: frontFileId, backFileId: backFileId, createdAt: new Date()
+    frontFileId: frontFileId, backFileId: backFileId, createdAt: new Date(), linkUrl: linkUrl
   });
   const u = table_('users').find('userId', userId) || {};
   return {
     status: 'ok', keychainId: keychainId, userId: userId,
-    characterName: u.characterName || '', viewUrl: appUrl_() + '?u=' + userId
+    characterName: u.characterName || '', linkUrl: linkUrl,
+    // タグに書く URL。k を付けると、そのキーホルダーのリンクも表示ページに出る
+    viewUrl: appUrl_() + '?u=' + userId + '&k=' + keychainId
   };
 }
 
@@ -485,6 +511,7 @@ function table_(name) {
     sh.appendRow(HEADERS[name]);
   }
   const header = HEADERS[name];
+  if (sh.getLastColumn() < header.length) sh.getRange(1, 1, 1, header.length).setValues([header]); // あとから足した列の見出し
   const rows = () => {
     const n = sh.getLastRow();
     if (n < 2) return [];

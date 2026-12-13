@@ -199,7 +199,7 @@ function setupDemo() {
   $('demoAddKc').onclick = async () => {
     const f = $('demoFront').files[0];
     if (!f) { alert('表面の画像を選んでください'); return; }
-    await api.addKeychain(f, $('demoBack').files[0]);
+    await api.addKeychain(f, $('demoBack').files[0], $('demoLink').value.trim());
     location.reload();
   };
   $('demoReset').onclick = async () => { await api.reset(); location.reload(); };

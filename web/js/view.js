@@ -7,6 +7,7 @@ import { renderLicense } from './license.js';
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const u = params.get('u') || (DEMO ? 'demo' : '');
+const k = params.get('k') || '';
 const sections = ['loading', 'unknown', 'waiting', 'denied', 'busy', 'error', 'show'];
 const show = (name) => sections.forEach((s) => $('s-' + s).classList.toggle('hidden', s !== name));
 
@@ -26,12 +27,23 @@ let shown = false;
 async function check(again = false) {
   if (!u) { show('unknown'); return; }
   try {
-    const r = await api.view(u, again);
+    const r = await api.view(u, again, k);
+    showLink(r.link);
     handle(r);
   } catch (e) {
     $('errMsg').textContent = e.message;
     show('error');
   }
+}
+
+// お客さんが付けたリンク。http / https だけ、文字のまま出す（承認と関係なく出す）
+function showLink(link) {
+  let ok = false;
+  try { ok = !!link && ['http:', 'https:'].includes(new URL(link).protocol); } catch (e) { ok = false; }
+  $('linkCard').classList.toggle('hidden', !ok);
+  if (!ok) return;
+  $('linkA').href = link;
+  $('linkA').textContent = link;
 }
 
 function handle(r) {
