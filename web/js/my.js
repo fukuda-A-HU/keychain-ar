@@ -1,10 +1,21 @@
 // マイキーホルダー：ログイン、アバター設定、「見たい」への返事、受付フォームからのキャラ選び
 import { api, DEMO } from './api.js';
+import { CONFIG } from './config.js';
 import { sessionId } from './store.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const pickToken = params.get('pick') || '';
+// 受付フォームに戻る先。決めたオリジンのページだけ（よそへ飛ばされないように）
+const returnUrl = (() => {
+  const raw = params.get('ret');
+  if (!pickToken || !raw) return '';
+  try {
+    const u = new URL(raw);
+    const ok = u.origin === location.origin || (CONFIG.RETURN_ORIGINS || []).includes(u.origin);
+    return ok && /^https?:$/.test(u.protocol) ? u.href.split('#')[0] : '';
+  } catch (e) { return ''; }
+})();
 const fmtLeft = (iso) => {
   const ms = new Date(iso) - Date.now();
   if (ms <= 0) return 'まもなく終わり';
@@ -18,6 +29,10 @@ let pollTimer = null;
 
 sessionId(); // #sid=... で戻ってきたら保存
 if (pickToken) $('pickNote').classList.remove('hidden');
+if (returnUrl) {
+  $('pickNoReturn').href = returnUrl;
+  $('pickNoReturn').classList.remove('hidden');
+}
 if (DEMO) setupDemo();
 
 async function start() {
@@ -175,6 +190,7 @@ $('pickBack').onclick = async () => {
   $('pickBack').disabled = true;
   try {
     await api.pickDone(pickToken);
+    if (returnUrl) { location.replace(returnUrl); return; }   // 同じタブで受付フォームに戻る
     $('pickBack').classList.add('hidden');
     $('pickDone').classList.remove('hidden');
     setTimeout(() => { try { window.close(); } catch (e) {} }, 800);
