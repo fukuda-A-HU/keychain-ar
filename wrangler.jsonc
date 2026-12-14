@@ -14,7 +14,7 @@
     {
       "binding": "DB",
       "database_name": "keychain-ar",
-      "database_id": "REPLACE_WITH_D1_ID",
+      "database_id": "dfdac9e8-28ca-4d8c-b658-85584fe36b2a",
       "migrations_dir": "migrations"
     }
   ],
