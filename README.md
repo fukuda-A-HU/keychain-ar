@@ -20,7 +20,7 @@ NFC（NTAG213）付きのプリントキーホルダーにスマホをタッチ�
 ## しくみ
 
 ```
-スマホ ── ar.a-kun-xr.com（Cloudflare Worker 1つ）
+スマホ ── keyholder-ar.a-kun-xr.com（Cloudflare Worker 1つ）
           ├ site/（静的ファイル）
           ├ POST /api            ログイン(OAuth+PKCE)・承認・キーホルダー登録（受付フォームのGASからも）
           ├ GET  /api/image      マーカー画像（見てよい人だけ）
@@ -61,13 +61,13 @@ npm run dev        # http://localhost:8787/my
 2. `npx wrangler r2 bucket create keychain-ar-images`
 3. `npm run db:migrate`
 4. 秘密を入れる（値は自分で入力）：`npx wrangler secret put VROID_CLIENT_ID` / `VROID_CLIENT_SECRET` / `LINK_SECRET` / `ADMIN_EMAILS`（管理画面を開けるメール。カンマ区切り）
-5. Cloudflare Zero Trust → Access でアプリを作る：`ar.a-kun-xr.com/admin*`、許可は自分のメール。チーム名と AUD を `wrangler.jsonc` の `ACCESS_TEAM` `ACCESS_AUD` に書く
-6. VRoid Hub のアプリ設定のコールバック URL に `https://ar.a-kun-xr.com/oauth/callback` を足す
-7. `npm run deploy`（カスタムドメイン `ar.a-kun-xr.com` も作られる）
+5. Cloudflare Zero Trust → Access でアプリを作る：`keyholder-ar.a-kun-xr.com/admin*`、許可は自分のメール。チーム名と AUD を `wrangler.jsonc` の `ACCESS_TEAM` `ACCESS_AUD` に書く
+6. VRoid Hub のアプリ設定のコールバック URL に `https://keyholder-ar.a-kun-xr.com/oauth/callback` を足す
+7. `npm run deploy`（カスタムドメイン `keyholder-ar.a-kun-xr.com` も作られる）
 
 ## 受付フォーム側
 
-- `index.html` の `AR_API_URL` を `https://ar.a-kun-xr.com/api`、`AR_APP_URL` を `https://ar.a-kun-xr.com/` にする
-- フォームの GAS のスクリプト プロパティ `AR_LINK_URL` を `https://ar.a-kun-xr.com/api` にする（`AR_LINK_SECRET` はこちらの `LINK_SECRET` と同じ値）
+- `index.html` の `AR_API_URL` を `https://keyholder-ar.a-kun-xr.com/api`、`AR_APP_URL` を `https://keyholder-ar.a-kun-xr.com/` にする
+- フォームの GAS のスクリプト プロパティ `AR_LINK_URL` を `https://keyholder-ar.a-kun-xr.com/api` にする（`AR_LINK_SECRET` はこちらの `LINK_SECRET` と同じ値）
 - 印刷アプリは変更なし（ログの「NFC URL」をそのまま使う）
 - 旧 URL（github.io / GAS）との互換はない

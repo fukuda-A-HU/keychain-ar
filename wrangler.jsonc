@@ -23,7 +23,7 @@
   ],
   "vars": {
     // このサイトの URL（末尾 /）。タグに書く URL もここから作る
-    "APP_URL": "https://ar.a-kun-xr.com/",
+    "APP_URL": "https://keyholder-ar.a-kun-xr.com/",
     // 受付フォームのオリジン（キャラ選びの API をここからだけ呼べる）
     "FORM_ORIGINS": "https://print-form.a-kun-xr.com,https://fukuda-a-hu.github.io",
     // Cloudflare Access（管理画面）。チーム名（xxx.cloudflareaccess.com の xxx）とアプリの AUD
@@ -31,7 +31,7 @@
     "ACCESS_AUD": ""
   },
   "routes": [
-    { "pattern": "ar.a-kun-xr.com", "custom_domain": true }
+    { "pattern": "keyholder-ar.a-kun-xr.com", "custom_domain": true }
   ],
   "observability": { "enabled": true }
 }
