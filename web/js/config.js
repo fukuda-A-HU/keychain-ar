@@ -7,8 +7,8 @@ export const CONFIG = {
   // 「見たい」の返事を待つあいだ、何秒ごとに確かめるか
   POLL_SEC: 3,
   // AR でキャラを置く位置（マーカーの横幅 = 1）。キーホルダーは 54×72mm なので高さは約 1.33
+  // キャラはカードに垂直に立ち、足をカードの面に置く。OFFSET_Y はカードの中心から上下（+ が絵の上側）
   AR_CHARACTER_HEIGHT: 1.6,
-  AR_OFFSET_Y: -0.66,
-  AR_OFFSET_Z: 0.05,
+  AR_OFFSET_Y: 0,
 };
 export const DEMO = !CONFIG.API_URL;

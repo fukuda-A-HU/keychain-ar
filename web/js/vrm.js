@@ -38,20 +38,47 @@ export async function loadVrm(url, onProgress = () => {}) {
   }
 }
 
+/**
+ * 腕を下ろす回転の向き（1 か -1）。VRM0 と VRM1 で正規化ボーンの向きが逆になることがあるので、
+ * 実際に下ろしてみて、手が肩より上に行ったら逆向きにする
+ */
+const flip = (vrm) => vrm.userData.armFlip || 1;
+
 /** T ポーズのままだと不自然なので腕を下ろす */
 function restPose(vrm) {
   const h = vrm.humanoid;
-  const set = (name, x, y, z) => { const b = h?.getNormalizedBoneNode(name); if (b) b.rotation.set(x, y, z); };
-  set('leftUpperArm', 0, 0, -1.2);
-  set('rightUpperArm', 0, 0, 1.2);
-  set('leftLowerArm', 0, -0.2, 0);
-  set('rightLowerArm', 0, 0.2, 0);
+  if (!h) return;
+  const apply = (f) => {
+    const set = (name, x, y, z) => { const b = h.getNormalizedBoneNode(name); if (b) b.rotation.set(x * f, y, z * f); };
+    set('leftUpperArm', 0, 0, -1.2);
+    set('rightUpperArm', 0, 0, 1.2);
+    set('leftLowerArm', 0, -0.2, 0);
+    set('rightLowerArm', 0, 0.2, 0);
+    h.update();
+    vrm.scene.updateMatrixWorld(true);
+  };
+  vrm.userData.armFlip = vrm.meta?.metaVersion === '0' ? -1 : 1;
+  apply(vrm.userData.armFlip);
+  const hand = h.getRawBoneNode('leftHand') || h.getRawBoneNode('leftLowerArm');
+  const shoulder = h.getRawBoneNode('leftUpperArm');
+  if (hand && shoulder) {
+    const hy = hand.getWorldPosition(new THREE.Vector3()).y;
+    const sy = shoulder.getWorldPosition(new THREE.Vector3()).y;
+    if (hy > sy) { vrm.userData.armFlip *= -1; apply(vrm.userData.armFlip); }
+  }
 }
 
-/** 呼吸とまばたきくらいの、ごく軽い待機モーション */
+/** 呼吸・腕の小さな揺れ・まばたきくらいの、軽い待機モーション */
 export function idle(vrm, t) {
-  const chest = vrm.humanoid?.getNormalizedBoneNode('chest') || vrm.humanoid?.getNormalizedBoneNode('spine');
-  if (chest) chest.rotation.x = Math.sin(t * 1.6) * 0.02;
+  const h = vrm.humanoid;
+  const f = flip(vrm);
+  const chest = h?.getNormalizedBoneNode('chest') || h?.getNormalizedBoneNode('spine');
+  if (chest) chest.rotation.x = Math.sin(t * 1.6) * 0.02 * f;
+  const sway = Math.sin(t * 1.6) * 0.03;
+  const la = h?.getNormalizedBoneNode('leftUpperArm');
+  const ra = h?.getNormalizedBoneNode('rightUpperArm');
+  if (la) la.rotation.z = (-1.2 + sway) * f;
+  if (ra) ra.rotation.z = (1.2 - sway) * f;
   const em = vrm.expressionManager;
   if (em) em.setValue('blink', (t % 4) > 3.85 ? 1 : 0);
 }

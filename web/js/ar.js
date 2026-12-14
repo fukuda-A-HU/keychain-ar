@@ -40,7 +40,10 @@ async function main() {
   const s = CONFIG.AR_CHARACTER_HEIGHT / modelHeight(vrm);
   vrm.scene.scale.setScalar(s);
   holder.add(vrm.scene);
-  holder.position.set(0, CONFIG.AR_OFFSET_Y, CONFIG.AR_OFFSET_Z);
+  // マーカーの面は XY、Z がカードから手前に出る向き。キャラの上(+Y)をカードの外(+Z)に向けて、カードに垂直に立たせる
+  // （顔は絵の下側＝見ている人の側を向く）
+  holder.rotation.x = Math.PI / 2;
+  holder.position.set(0, CONFIG.AR_OFFSET_Y, 0);
 
   images.forEach((_, i) => {
     const anchor = mindar.addAnchor(i);
