@@ -24,7 +24,7 @@ async function shrink(img) {
 }
 
 /**
- * images: [{ keychainId, side, dataUrl }]。返り値は MindAR に渡す URL（blob:）。
+ * images: [{ keychainId, side, url }]（デモモードは dataUrl）。返り値は MindAR に渡す URL（blob:）。
  * マーカーの番号は images の並び順（0, 1, ...）
  */
 export async function markerUrl(images, markerKey, onProgress = () => {}) {
@@ -32,7 +32,7 @@ export async function markerUrl(images, markerKey, onProgress = () => {}) {
   let buf = await idbGet(key);
   if (!buf) {
     const imgs = [];
-    for (const m of images) imgs.push(await shrink(await loadImage(m.dataUrl)));
+    for (const m of images) imgs.push(await shrink(await loadImage(m.url || m.dataUrl)));
     const compiler = new Compiler();
     await compiler.compileImageTargets(imgs, (p) => onProgress(Math.min(1, p / 100)));
     buf = await compiler.exportData();

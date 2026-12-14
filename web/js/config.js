@@ -1,7 +1,7 @@
-// 設定。API_URL が空のあいだは「デモモード」（サーバーなし、このブラウザの中だけで動く）
+// 設定。API_URL を空にすると「デモモード」（サーバーなし、このブラウザの中だけで動く）
 export const CONFIG = {
-  // GAS ウェブアプリの /exec URL（gas/README.md）。ビルド時に KAR_API_URL でも差し替えられる
-  API_URL: '',
+  // サーバー（同じサイトの Worker）。npm run build:demo では空になる
+  API_URL: '/api',
   // 受付フォームから来たとき（pick.html）、ログイン後に戻ってよいページのオリジン（このサイト自身はいつでも可）
   RETURN_ORIGINS: ['https://fukuda-a-hu.github.io', 'https://print-form.a-kun-xr.com'],
   // 「見たい」の返事を待つあいだ、何秒ごとに確かめるか

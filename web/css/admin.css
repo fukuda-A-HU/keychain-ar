@@ -1,0 +1,27 @@
+/* 管理画面（PC でも見やすいよう幅を広げる） */
+.app.admin { max-width: 1080px; }
+.admin .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.admin .stats .card { padding: 12px 16px; }
+.qr-row { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.qr-row .grow { flex: 1; min-width: 200px; overflow-wrap: anywhere; }
+.qr-links { display: flex; gap: 14px; margin-top: 8px; font-size: 14px; }
+.qr { width: 160px; height: 160px; background: #fff; flex: none; }
+.qr svg { width: 100%; height: 100%; display: block; }
+.big-qr { width: min(70vw, 360px); height: min(70vw, 360px); margin: 0 auto; }
+.qr-caption { text-align: center; font-size: 13px; overflow-wrap: anywhere; max-width: 360px; }
+dialog { border: 0; border-radius: 16px; padding: 20px; text-align: center; }
+dialog::backdrop { background: rgba(0, 0, 0, .4); }
+.tbl { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 14px; }
+.tbl th { text-align: left; color: var(--muted); font-weight: 400; font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.tbl td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: middle; overflow-wrap: anywhere; }
+.tbl td.actions { white-space: nowrap; text-align: right; }
+.tbl td.actions .btn { margin-left: 6px; }
+.tbl .mini { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; background: var(--accent-soft); vertical-align: middle; margin-right: 4px; }
+.tbl .demo-tag { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #fffbea; border: 1px solid #c9a400; font-size: 12px; }
+@media (max-width: 640px) {
+  .tbl thead { display: none; }
+  .tbl tr { display: block; border-bottom: 1px solid var(--line); padding: 6px 0; }
+  .tbl td { display: block; border: 0; padding: 3px 0; }
+  .tbl td.actions { text-align: left; }
+  .tbl td.actions .btn { margin: 4px 6px 0 0; }
+}

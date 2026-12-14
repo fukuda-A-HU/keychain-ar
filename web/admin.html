@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>管理画面 | プリントキーホルダーAR</title>
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/admin.css">
+</head>
+<body>
+<div class="app admin">
+  <header class="top">
+    <h1>管理画面</h1>
+    <span class="muted" id="who"></span>
+  </header>
+  <main>
+    <p class="err" id="err"></p>
+
+    <section class="card">
+      <div class="big">デモ用ページ</div>
+      <p class="muted">ここからログインして「このマーカーでデモ用を作る」を押すと、標準マーカーで試せます。</p>
+      <div class="qr-row">
+        <div class="qr" id="demoQr"></div>
+        <div class="grow">
+          <a id="demoUrl" target="_blank" rel="noopener"></a>
+          <div class="qr-links">
+            <a href="markers/demo-front.png" target="_blank">表のマーカー</a>
+            <a href="markers/demo-back.png" target="_blank">裏のマーカー</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="stats">
+      <div class="card"><div class="muted">ユーザー</div><div class="big" id="nUsers">-</div></div>
+      <div class="card"><div class="muted">キーホルダー</div><div class="big" id="nKeychains">-</div></div>
+      <div class="card"><div class="muted">返事待ちの「見たい」</div><div class="big" id="nPending">-</div></div>
+      <div class="card"><div class="muted">見せている人</div><div class="big" id="nApproved">-</div></div>
+    </section>
+
+    <section class="card">
+      <div class="row"><div class="big grow">ユーザー</div><button class="btn btn-ghost btn-small" id="reload">更新</button></div>
+      <table class="tbl" id="users">
+        <thead><tr><th>名前</th><th>アバター</th><th>キーホルダー</th><th>登録日</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <div class="big">キーホルダー</div>
+      <table class="tbl" id="keychains">
+        <thead><tr><th>受付番号</th><th>持ち主</th><th>画像</th><th>リンク</th><th>作成日</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+  </main>
+</div>
+
+<dialog id="qrDialog">
+  <div class="qr big-qr" id="qrBig"></div>
+  <p class="qr-caption"><a id="qrUrl" target="_blank" rel="noopener"></a></p>
+  <form method="dialog"><button class="btn btn-ghost">閉じる</button></form>
+</dialog>
+
+<script type="module" src="js/admin.js"></script>
+</body>
+</html>

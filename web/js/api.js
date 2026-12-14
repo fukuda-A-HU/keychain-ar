@@ -1,16 +1,18 @@
-// サーバー（GAS）とのやりとり。CONFIG.API_URL が空ならデモ実装（このブラウザの中だけで完結）を使う
+// サーバー（Cloudflare Workers の /api）とのやりとり。CONFIG.API_URL が空ならデモ実装（このブラウザの中だけで完結）を使う
+// ログインはクッキー（HttpOnly）で、このページからは見えない。kar_in=1 の目印だけで「ログイン中か」を判断する
 import { CONFIG, DEMO } from './config.js';
-import { idbGet, idbSet, randomId, viewerId, sessionId, clearSession } from './store.js';
+import { idbGet, idbSet, randomId, viewerId, loggedIn, clearSession } from './store.js';
 
 async function call(action, body = {}) {
-  // text/plain で送ると CORS のプリフライトが起きない（GAS はプリフライトに答えられない）
   const res = await fetch(CONFIG.API_URL, {
     method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'same-origin',
     body: JSON.stringify({ action, ...body }),
   });
   const json = await res.json();
   if (json.status !== 'ok') {
+    if (json.code === 'login') clearSession();
     const err = new Error(json.message || 'エラーが起きました');
     err.code = json.code;
     throw err;
@@ -20,24 +22,23 @@ async function call(action, body = {}) {
 
 const asOther = () => new URLSearchParams(location.search).get('as') === 'other';
 const vid = () => (DEMO && asOther() ? 'demo-other-viewer-0000' : viewerId());
-const sid = () => (DEMO && asOther() ? '' : sessionId());
 
 // ───── 本番 ─────
 const real = {
   loginUrl: (back) => call('login_url', { back }).then((r) => r.url),
-  me: () => call('me', { sid: sid() }),
-  logout: async () => { try { await call('logout', { sid: sid() }); } finally { clearSession(); } },
-  characters: (maxId) => call('characters', { sid: sid(), maxId }),
-  setAvatar: (characterId) => call('set_avatar', { sid: sid(), characterId }),
-  view: (u, again = false, k = '') => call('view', { u, k, sid: sid(), vid: vid(), again }),
-  modelUrl: (u) => call('model_url', { u, sid: sid(), vid: vid() }).then((r) => r.url),
-  markerImages: (u) => call('marker_images', { u, sid: sid(), vid: vid() }),
-  pending: () => call('pending', { sid: sid() }),
-  answer: (requestId, allow) => call('answer', { sid: sid(), requestId, allow }),
-  revoke: (requestId) => call('revoke', { sid: sid(), requestId }),
-  pickDone: (token) => call('pick_done', { sid: sid(), token }),
-  demoKeychain: (imageFront, imageBack) => call('demo_keychain', { sid: sid(), imageFront, imageBack }),
-  isLoggedIn: () => !!sid(),
+  me: () => call('me'),
+  logout: async () => { try { await call('logout'); } finally { clearSession(); } },
+  characters: (maxId) => call('characters', { maxId }),
+  setAvatar: (characterId) => call('set_avatar', { characterId }),
+  view: (u, again = false, k = '') => call('view', { u, k, vid: vid(), again }),
+  modelUrl: (u) => call('model_url', { u, vid: vid() }).then((r) => r.url),
+  markerImages: (u) => call('marker_images', { u, vid: vid() }),
+  pending: () => call('pending'),
+  answer: (requestId, allow) => call('answer', { requestId, allow }),
+  revoke: (requestId) => call('revoke', { requestId }),
+  pickDone: (token) => call('pick_done', { token }),
+  demoKeychain: () => call('demo_keychain'),
+  isLoggedIn: () => loggedIn(),
 };
 
 // ───── デモ ─────

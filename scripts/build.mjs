@@ -1,5 +1,5 @@
 // web/ を site/ にコピーし、使うライブラリを site/vendor/ に入れる（CDN を使わない）
-// 使い方: npm ci && npm run build   （KAR_API_URL を渡すと config.js の API_URL を差し替える）
+// 使い方: npm ci && npm run build   （KAR_DEMO=1 だと API_URL を空にして、サーバーなしのデモモードにする）
 import { cpSync, mkdirSync, rmSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,6 +25,8 @@ const vendor = [
   ['mind-ar/dist/controller-mGt1s8dJ.js', 'mind-ar/controller-mGt1s8dJ.js'],
   ['mind-ar/dist/ui-fBadYuor.js', 'mind-ar/ui-fBadYuor.js'],
   ['mind-ar/LICENSE', 'mind-ar/LICENSE'],
+  ['qrcode-generator/dist/qrcode.mjs', 'qrcode/qrcode.mjs'],
+  ['qrcode-generator/LICENSE', 'qrcode/LICENSE'],
 ];
 for (const [from, to] of vendor) {
   const src = join(nm, from);
@@ -37,9 +39,8 @@ for (const [from, to] of vendor) {
   cpSync(src, dst);
 }
 
-if (process.env.KAR_API_URL) {
+if (process.env.KAR_DEMO === '1') {
   const p = join(out, 'js', 'config.js');
-  const s = readFileSync(p, 'utf8').replace(/API_URL:\s*'[^']*'/, `API_URL: '${process.env.KAR_API_URL}'`);
-  writeFileSync(p, s);
+  writeFileSync(p, readFileSync(p, 'utf8').replace(/API_URL:\s*'[^']*'/, "API_URL: ''"));
 }
 console.log('site/ を作りました');

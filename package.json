@@ -4,11 +4,19 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "serve": "node scripts/serve.mjs"
+    "build:demo": "KAR_DEMO=1 node scripts/build.mjs",
+    "serve": "node scripts/serve.mjs",
+    "dev": "npm run build && wrangler dev --local-upstream localhost:8787",
+    "db:migrate": "wrangler d1 migrations apply keychain-ar --remote",
+    "deploy": "npm run build && wrangler deploy"
   },
   "dependencies": {
     "@pixiv/three-vrm": "3.6.1",
     "mind-ar": "1.2.5",
+    "qrcode-generator": "2.0.4",
     "three": "0.160.1"
+  },
+  "devDependencies": {
+    "wrangler": "4.173.1"
   }
 }

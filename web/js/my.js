@@ -1,6 +1,5 @@
 // マイキーホルダー：ログイン、アバター設定、「見たい」への返事（受付フォームからのキャラ選びは pick.html）
 import { api, DEMO } from './api.js';
-import { sessionId } from './store.js';
 
 const $ = (id) => document.getElementById(id);
 const fmtLeft = (iso) => {
@@ -14,7 +13,6 @@ let me = null;
 let selected = '';
 let pollTimer = null;
 
-sessionId(); // #sid=... で戻ってきたら保存
 if (DEMO) setupDemo();
 
 async function start() {
@@ -192,20 +190,11 @@ function setupDemo() {
 start();
 
 // ───── デモ用キーホルダー（my.html?demo=1） ─────
-async function toDataUrl(url) {
-  const blob = await (await fetch(url)).blob();
-  return new Promise((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(r.result);
-    r.onerror = () => reject(r.error);
-    r.readAsDataURL(blob);
-  });
-}
 $('demoKcBtn').onclick = async () => {
   $('demoKcBtn').disabled = true;
   $('demoKcErr').textContent = '';
   try {
-    const r = await api.demoKeychain(await toDataUrl('markers/demo-front.png'), await toDataUrl('markers/demo-back.png'));
+    const r = await api.demoKeychain();
     $('demoKcView').href = r.viewUrl;
     $('demoKcView').classList.remove('hidden');
     me = await api.me();

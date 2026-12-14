@@ -1,7 +1,7 @@
 // 受付フォームからのキャラ選び：ここではログインだけして、すぐ注文画面に戻す（キャラは注文画面の中で選ぶ）
 import { api } from './api.js';
 import { CONFIG } from './config.js';
-import { sessionId, clearSession } from './store.js';
+import { clearSession } from './store.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -17,8 +17,6 @@ const returnUrl = (() => {
   } catch (e) { return ''; }
 })();
 const show = (id) => ['s-login', 's-back', 's-bad'].forEach((x) => $(x).classList.toggle('hidden', x !== id));
-
-sessionId(); // VRoid Hub から #sid=... で戻ってきたら保存
 
 async function start() {
   if (!returnUrl || !/^[A-Za-z0-9_-]{16,64}$/.test(token)) return show('s-bad');

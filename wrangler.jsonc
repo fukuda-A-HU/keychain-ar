@@ -1,0 +1,37 @@
+// Cloudflare Workers の設定。site/ を配信し、/api・/oauth・/admin だけ worker/index.js が受ける
+// 秘密（VROID_CLIENT_ID / VROID_CLIENT_SECRET / LINK_SECRET / ADMIN_EMAILS）は wrangler secret put で入れる
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "keychain-ar",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./site",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api", "/api/*", "/oauth/*", "/admin", "/admin/*", "/admin.html"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "keychain-ar",
+      "database_id": "REPLACE_WITH_D1_ID",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    { "binding": "IMAGES", "bucket_name": "keychain-ar-images" }
+  ],
+  "vars": {
+    // このサイトの URL（末尾 /）。タグに書く URL もここから作る
+    "APP_URL": "https://ar.a-kun-xr.com/",
+    // 受付フォームのオリジン（キャラ選びの API をここからだけ呼べる）
+    "FORM_ORIGINS": "https://print-form.a-kun-xr.com,https://fukuda-a-hu.github.io",
+    // Cloudflare Access（管理画面）。チーム名（xxx.cloudflareaccess.com の xxx）とアプリの AUD
+    "ACCESS_TEAM": "",
+    "ACCESS_AUD": ""
+  },
+  "routes": [
+    { "pattern": "ar.a-kun-xr.com", "custom_domain": true }
+  ],
+  "observability": { "enabled": true }
+}
