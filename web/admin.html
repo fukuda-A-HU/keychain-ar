@@ -10,49 +10,54 @@
 </head>
 <body>
 <div class="app admin">
-  <header class="top">
+  <header class="top no-print">
     <h1>管理画面</h1>
     <span class="muted" id="who"></span>
   </header>
   <main>
-    <p class="err" id="err"></p>
+    <p class="err no-print" id="err"></p>
+    <p class="warn no-print hidden" id="mailWarn">確認コードのメールを送る Gmail がつながっていません。<a href="admin/gmail">メールの送信元</a>からつないでください。</p>
 
-    <section class="card">
-      <div class="big">デモ用ページ</div>
-      <p class="muted">ここからログインして「このマーカーでデモ用を作る」を押すと、標準マーカーで試せます。</p>
-      <div class="qr-row">
-        <div class="qr" id="demoQr"></div>
-        <div class="grow">
-          <a id="demoUrl" target="_blank" rel="noopener"></a>
-          <div class="qr-links">
-            <a href="markers/demo-front.png" target="_blank">表のマーカー</a>
-            <a href="markers/demo-back.png" target="_blank">裏のマーカー</a>
-          </div>
+    <section class="card no-print">
+      <div class="toolbar">
+        <div class="issue">
+          <label>個数 <input id="count" class="input num" type="number" min="1" max="200" value="10"></label>
+          <label class="chk"><input type="checkbox" id="demo"> デモ用（標準マーカー入り）</label>
+          <button class="btn btn-primary btn-small" id="issue">番号を発行</button>
         </div>
+        <div class="grow"></div>
+        <button class="btn btn-ghost btn-small" id="codes">未登録のコード一覧</button>
+        <a class="btn btn-ghost btn-small" href="admin/gmail">メールの送信元</a>
+        <a class="btn btn-ghost btn-small" href="markers/demo-front.png" target="_blank">標準マーカー（表）</a>
+        <a class="btn btn-ghost btn-small" href="markers/demo-back.png" target="_blank">（裏）</a>
       </div>
     </section>
 
-    <section class="stats">
-      <div class="card"><div class="muted">ユーザー</div><div class="big" id="nUsers">-</div></div>
-      <div class="card"><div class="muted">キーホルダー</div><div class="big" id="nKeychains">-</div></div>
-      <div class="card"><div class="muted">返事待ちの「見たい」</div><div class="big" id="nPending">-</div></div>
-      <div class="card"><div class="muted">見せている人</div><div class="big" id="nApproved">-</div></div>
+    <section class="card no-print">
+      <div class="toolbar">
+        <div class="big">キーホルダー</div>
+        <span class="muted" id="counts"></span>
+        <div class="grow"></div>
+        <input id="q" class="input search" type="search" placeholder="番号・メール・名前で探す">
+        <button class="btn btn-ghost btn-small" id="reload">更新</button>
+      </div>
+      <div class="tbl-wrap">
+        <table class="tbl" id="table">
+          <thead><tr><th>番号</th><th>種類</th><th>メール</th><th>名前・URL</th><th>VRoid連携</th><th>キャラ</th><th>AR</th><th>メール確認</th><th>タッチ</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
     </section>
 
-    <section class="card">
-      <div class="row"><div class="big grow">ユーザー</div><button class="btn btn-ghost btn-small" id="reload">更新</button></div>
-      <table class="tbl" id="users">
-        <thead><tr><th>名前</th><th>アバター</th><th>キーホルダー</th><th>登録日</th><th></th></tr></thead>
-        <tbody></tbody>
-      </table>
-    </section>
-
-    <section class="card">
-      <div class="big">キーホルダー</div>
-      <table class="tbl" id="keychains">
-        <thead><tr><th>受付番号</th><th>持ち主</th><th>画像</th><th>リンク</th><th>作成日</th><th></th></tr></thead>
-        <tbody></tbody>
-      </table>
+    <section class="card print-sheet hidden" id="sheet">
+      <div class="toolbar no-print">
+        <div class="big" id="sheetTitle">発行した番号</div>
+        <div class="grow"></div>
+        <button class="btn btn-primary btn-small" id="print">印刷する</button>
+        <button class="btn btn-ghost btn-small" id="closeSheet">閉じる</button>
+      </div>
+      <p class="muted small no-print">台紙の QR コードは「?k=…&amp;setup=1」（登録・URLの変更用）。NFCタグには「タグに書くURL」を書いてロックします。</p>
+      <div class="sheet" id="sheetBody"></div>
     </section>
   </main>
 </div>

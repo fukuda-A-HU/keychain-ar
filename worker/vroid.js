@@ -1,4 +1,4 @@
-// VRoid Hub API。トークンは D1 の users にだけ置く
+// VRoid Hub API。トークンは D1 の accounts にだけ置く（ブラウザには出さない）
 import { AppError, toQuery } from './lib.js';
 
 const API_VERSION = '11';
@@ -25,23 +25,23 @@ export async function tokenRequest(env, params) {
   return tok;
 }
 
-export async function saveTokens(env, userId, tok) {
+export async function saveTokens(env, accountId, tok) {
   const exp = Date.now() + (Number(tok.expires_in) || 3600) * 1000 - 60000;
-  await env.DB.prepare('UPDATE users SET access_token = ?, refresh_token = ?, token_exp = ? WHERE user_id = ?')
-    .bind(tok.access_token, tok.refresh_token || '', exp, userId).run();
+  await env.DB.prepare('UPDATE accounts SET access_token = ?, refresh_token = ?, token_exp = ? WHERE account_id = ?')
+    .bind(tok.access_token, tok.refresh_token || '', exp, accountId).run();
 }
 
 /** 持ち主のアクセストークン。切れていたら更新する */
-export async function accessToken(env, userId) {
-  const row = await env.DB.prepare('SELECT access_token, refresh_token, token_exp FROM users WHERE user_id = ?')
-    .bind(userId).first();
-  if (!row || !row.refresh_token) throw new AppError('VRoid Hub にもう一度ログインしてください');
+export async function accessToken(env, accountId) {
+  const row = await env.DB.prepare('SELECT access_token, refresh_token, token_exp FROM accounts WHERE account_id = ?')
+    .bind(accountId).first();
+  if (!row || !row.refresh_token) throw new AppError('VRoid Hub ともう一度連携してください', 'vroid');
   if (row.token_exp > Date.now() && row.access_token) return row.access_token;
   const tok = await tokenRequest(env, {
     grant_type: 'refresh_token', refresh_token: row.refresh_token, redirect_uri: redirectUri(env),
   });
   if (!tok.refresh_token) tok.refresh_token = row.refresh_token;
-  await saveTokens(env, userId, tok);
+  await saveTokens(env, accountId, tok);
   return tok.access_token;
 }
 
@@ -79,10 +79,10 @@ const thumbOf = (m) => (m.portrait_image && m.portrait_image.sq300 ? m.portrait_
 const nameOf = (m) => m.name || (m.character && m.character.name) || '';
 
 /** 持ち主が VRoid Hub にアップロードしたキャラの一覧 */
-export async function listCharacters(env, userId, maxId) {
+export async function listCharacters(env, accountId, maxId) {
   const q = { count: 30 };
   if (maxId) q.max_id = maxId;
-  const res = await hubGet(env, '/api/account/character_models?' + toQuery(q), await accessToken(env, userId));
+  const res = await hubGet(env, '/api/account/character_models?' + toQuery(q), await accessToken(env, accountId));
   return {
     characters: (res.data || []).map((m) => ({
       id: m.id,
@@ -97,9 +97,9 @@ export async function listCharacters(env, userId, maxId) {
 }
 
 /** 一覧に本当にあるキャラかを確かめる（ブラウザの値をそのまま信じない） */
-export async function findOwnCharacter(env, userId, characterId) {
+export async function findOwnCharacter(env, accountId, characterId) {
   if (!characterId) return null;
-  const token = await accessToken(env, userId);
+  const token = await accessToken(env, accountId);
   let maxId = '';
   for (let i = 0; i < 10; i++) {
     const q = { count: 100 };
@@ -114,8 +114,8 @@ export async function findOwnCharacter(env, userId, characterId) {
 }
 
 /** VRM の一時ダウンロード URL。自分なら通常、他の人ならマルチプレイ用ライセンスで発行する */
-export async function modelDownloadUrl(env, ownerId, characterId, own) {
-  const token = await accessToken(env, ownerId);
+export async function modelDownloadUrl(env, accountId, characterId, own) {
+  const token = await accessToken(env, accountId);
   const path = own ? '/api/download_licenses' : '/api/download_licenses/multiplay';
   const lic = await hubPost(env, path, token, { character_model_id: characterId });
   const licenseId = lic.data && lic.data.id;

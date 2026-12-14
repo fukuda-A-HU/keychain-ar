@@ -2,24 +2,24 @@
 import * as THREE from 'three';
 import { MindARThree } from '../vendor/mind-ar/mindar-image-three.prod.js';
 import { api } from './api.js';
-import { CONFIG, DEMO } from './config.js';
+import { CONFIG } from './config.js';
 import { loadVrm, idle, modelHeight } from './vrm.js';
 import { markerUrl } from './markers.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
-const u = params.get('u') || (DEMO ? 'demo' : '');
+const k = params.get('k') || '';
 const msg = (t) => { $('msg').textContent = t; $('msg').classList.toggle('hidden', !t); };
-$('back').href = './?' + params.toString();
+$('back').href = '/?k=' + encodeURIComponent(k) + '&setup=1';
 
 async function main() {
   msg('キーホルダーの絵を読み込み中…');
-  const { images, markerKey } = await api.markerImages(u);
-  if (!images.length) throw new Error('マーカーにするキーホルダーの画像がまだありません');
+  const { images, markerKey } = await api.markerImages(k);
+  if (!images.length) throw new Error('ARの目印がまだ登録されていません');
 
   const [targetSrc, vrm] = await Promise.all([
     markerUrl(images, markerKey, (p) => msg('ARの準備中… ' + Math.round(p * 100) + '%（初回だけ時間がかかります）')),
-    api.modelUrl(u).then((url) => loadVrm(url)),
+    api.modelUrl(k).then((url) => loadVrm(url)),
   ]);
 
   const mindar = new MindARThree({
@@ -67,5 +67,5 @@ async function main() {
 
 main().catch((e) => {
   console.error(e);
-  msg(e.code === 'forbidden' ? '持ち主の承認がないため表示できません' : (e.name === 'NotAllowedError' ? 'カメラの使用を許可してください' : e.message));
+  msg(e.code === 'forbidden' ? 'いまは持ち主がARをお休みしています' : (e.name === 'NotAllowedError' ? 'カメラの使用を許可してください' : e.message));
 });

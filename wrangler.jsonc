@@ -1,5 +1,5 @@
 // Cloudflare Workers の設定。site/ を配信し、/api・/oauth・/admin だけ worker/index.js が受ける
-// 秘密（VROID_CLIENT_ID / VROID_CLIENT_SECRET / LINK_SECRET / ADMIN_EMAILS）は wrangler secret put で入れる
+// 秘密（VROID_CLIENT_ID / VROID_CLIENT_SECRET / ADMIN_EMAILS / GMAIL_CLIENT_ID / GMAIL_CLIENT_SECRET）は wrangler secret put で入れる
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "keychain-ar",
@@ -8,7 +8,7 @@
   "assets": {
     "directory": "./site",
     "binding": "ASSETS",
-    "run_worker_first": ["/api", "/api/*", "/oauth/*", "/admin", "/admin/*", "/admin.html"]
+    "run_worker_first": ["/", "/index.html", "/api", "/api/*", "/oauth/*", "/admin", "/admin/*", "/admin.html"]
   },
   "d1_databases": [
     {
@@ -24,8 +24,6 @@
   "vars": {
     // このサイトの URL（末尾 /）。タグに書く URL もここから作る
     "APP_URL": "https://keyholder-ar.a-kun-xr.com/",
-    // 受付フォームのオリジン（キャラ選びの API をここからだけ呼べる）
-    "FORM_ORIGINS": "https://print-form.a-kun-xr.com,https://fukuda-a-hu.github.io",
     // Cloudflare Access（管理画面）。チーム名（xxx.cloudflareaccess.com の xxx）とアプリの AUD
     "ACCESS_TEAM": "a-kun",
     "ACCESS_AUD": "ac9a6ecb31df24855ce05de9e44c047b348899b4605962362b394abee29631e3"

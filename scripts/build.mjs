@@ -1,6 +1,6 @@
 // web/ を site/ にコピーし、使うライブラリを site/vendor/ に入れる（CDN を使わない）
-// 使い方: npm ci && npm run build   （KAR_DEMO=1 だと API_URL を空にして、サーバーなしのデモモードにする）
-import { cpSync, mkdirSync, rmSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+// 使い方: npm ci && npm run build
+import { cpSync, mkdirSync, rmSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -39,8 +39,4 @@ for (const [from, to] of vendor) {
   cpSync(src, dst);
 }
 
-if (process.env.KAR_DEMO === '1') {
-  const p = join(out, 'js', 'config.js');
-  writeFileSync(p, readFileSync(p, 'utf8').replace(/API_URL:\s*'[^']*'/, "API_URL: ''"));
-}
 console.log('site/ を作りました');

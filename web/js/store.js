@@ -1,4 +1,4 @@
-// IndexedDB の小さなラッパー（VRM や AR マーカーのキャッシュ、デモ用のファイル置き場）
+// IndexedDB の小さなラッパー（AR マーカーのキャッシュ）
 const DB = 'keychain-ar';
 let dbp;
 function db() {
@@ -28,13 +28,6 @@ export function randomId(n = 24) {
   crypto.getRandomValues(a);
   const c = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
   return Array.from(a, (b) => c[b % 62]).join('');
-}
-
-/** この端末の「見る人ID」（持ち主に名前などは伝わらない） */
-export function viewerId() {
-  let v = localStorage.getItem('kar_vid');
-  if (!v) { v = randomId(32); localStorage.setItem('kar_vid', v); }
-  return v;
 }
 
 /** ログイン中か（サーバーが付ける目印のクッキー kar_in=1。本物のログイン情報は HttpOnly で見えない） */

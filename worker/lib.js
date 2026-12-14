@@ -79,3 +79,36 @@ export function decodeDataUrl(dataUrl) {
 }
 
 export const iso = (ms) => (ms ? new Date(Number(ms)).toISOString() : '');
+
+/** 0〜9 の数字 n 桁（偏りが出ないよう 250 以上は捨てる） */
+export function randomDigits(n) {
+  let s = '';
+  while (s.length < n) {
+    for (const b of crypto.getRandomValues(new Uint8Array(n * 2))) {
+      if (b < 250 && s.length < n) s += String(b % 10);
+    }
+  }
+  return s;
+}
+
+export function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+/** 文字数（サロゲートペアを 1 文字と数える）で切る。改行は消す */
+export function cleanText(s, max) {
+  return Array.from(String(s || '').replace(/[\r\n\t]+/g, ' ').trim()).slice(0, max).join('');
+}
+
+export function getSetting(env, key) {
+  return env.DB.prepare('SELECT value FROM settings WHERE key = ?').bind(key).first().then((r) => (r ? r.value : ''));
+}
+export function setSetting(env, key, value) {
+  return env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(key, value).run();
+}
+
+/** 手元（wrangler dev）で動いているか */
+export function isLocal(request) {
+  const host = new URL(request.url).hostname;
+  return host === 'localhost' || host === '127.0.0.1';
+}
