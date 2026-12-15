@@ -14,7 +14,7 @@
     {
       "binding": "DB",
       "database_name": "print-keyholder",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "d8b8fe06-6eb9-4cf7-8ff5-3629fe6e4b66",
       "migrations_dir": "migrations"
     }
   ],
