@@ -44,10 +44,10 @@ const anon = jar();
 step('未登録のタグ');
 assert.equal(ok(await api(anon, 'tag', { k: A.keychainId })).state, 'unregistered');
 assert.equal(ok(await api(anon, 'tag', { k: 'nope123' })).state, 'unknown');
-ng(await api(anon, 'claim', { k: A.keychainId, code: '000000' === A.code ? '111111' : '000000' }), 'code');
+assert.equal(A.code, undefined); // 登録コードはもうない
 
 step('URLだけ');
-const ca = ok(await api(anon, 'claim', { k: A.keychainId, code: A.code }));
+const ca = ok(await api(anon, 'claim', { k: A.keychainId }));
 ng(await api(anon, 'claim_url', { claimToken: ca.claimToken, url: 'javascript:alert(1)' }), 'url');
 ok(await api(anon, 'claim_url', { claimToken: ca.claimToken, url: 'https://example.com/me' }));
 let r = await get('/?k=' + A.keychainId);
@@ -56,15 +56,16 @@ assert.equal(r.headers.get('location'), 'https://example.com/me');
 r = await get('/?k=' + A.keychainId + '&setup=1');
 assert.equal(r.status, 200);
 assert.equal(ok(await api(anon, 'tag', { k: A.keychainId, setup: true })).state, 'url');
-// 変える
-const ca2 = ok(await api(anon, 'claim', { k: A.keychainId, code: A.code }));
-assert.equal(ca2.linkUrl, 'https://example.com/me');
-ok(await api(anon, 'claim_url', { claimToken: ca2.claimToken, url: 'https://example.com/new' }));
-ng(await api(anon, 'claim_url', { claimToken: ca2.claimToken, url: 'https://example.com/x' }), 'claim');
+// 登録したあとは、ほかの人がタッチしても変えられない（変えるのは管理画面で持ち主を外してから）
+ng(await api(jar(), 'claim', { k: A.keychainId }), 'registered');
+ng(await api(anon, 'claim_url', { claimToken: ca.claimToken, url: 'https://example.com/x' }), 'claim');
 
 step('新規登録');
 const me = jar();
-const cb = ok(await api(me, 'claim', { k: B.keychainId, code: B.code }));
+const cb = ok(await api(me, 'claim', { k: B.keychainId }));
+// 同時に別の人も登録をはじめていた：先に終えた人が持ち主（あとの人は登録済みになる）
+const late = jar();
+const cbLate = ok(await api(late, 'claim', { k: B.keychainId }));
 ng(await api(me, 'signup_start', { email: 'bad', password: 'password1' }), 'email');
 ng(await api(me, 'signup_start', { email: 'hana@example.com', password: 'short' }), 'password');
 const su = ok(await api(me, 'signup_start', { email: 'Hana@Example.com', password: 'password1' }));
@@ -76,7 +77,8 @@ ng(await api(me, 'signup_finish', { ticket: su.ticket, code: su.devCode }), 'exp
 ng(await api(jar(), 'signup_start', { email: 'hana@example.com', password: 'password1' }), 'exists');
 let kc = ok(await api(me, 'claim_attach', { claimToken: cb.claimToken })).keychain;
 assert.equal(kc.name, '');
-ng(await api(anon, 'claim', { k: B.keychainId, code: B.code }), 'registered');
+ng(await api(anon, 'claim', { k: B.keychainId }), 'registered');
+ng(await api(late, 'claim_url', { claimToken: cbLate.claimToken, url: 'https://example.com/steal' }), 'registered');
 
 step('プロフィール・画像・目印');
 ng(await api(me, 'profile_save', { k: B.keychainId, name: '', comment: '' }), 'name');
@@ -155,7 +157,7 @@ ng(await api(me2, 'login_start', { email: 'hana@example.com', password: 'wrongpa
 ng(await api(me2, 'login_start', { email: 'nobody@example.com', password: 'password1' }), 'credentials');
 const li = ok(await api(me2, 'login_start', { email: 'hana@example.com', password: 'password1' }));
 ok(await api(me2, 'login_finish', { ticket: li.ticket, code: li.devCode }));
-const cc = ok(await api(me2, 'claim', { k: C.keychainId, code: C.code }));
+const cc = ok(await api(me2, 'claim', { k: C.keychainId }));
 kc = ok(await api(me2, 'claim_attach', { claimToken: cc.claimToken, copyFrom: B.keychainId })).keychain;
 assert.equal(kc.name, 'はなこ');
 assert.equal(kc.character.name, 'テストキャラA');
@@ -182,12 +184,30 @@ assert.equal(rowB.kind, 'profile');
 assert.equal(rowB.email, 'hana@example.com');
 assert.equal(rowB.verified, true);
 assert.equal(rowB.vroid, 'モック太郎');
-assert.equal(ov.rows.find((x) => x.keychainId === A.keychainId).linkUrl, 'https://example.com/new');
+assert.equal(ov.rows.find((x) => x.keychainId === A.keychainId).linkUrl, 'https://example.com/me');
 assert.equal((await fetch(BASE + '/admin/api/image?k=' + demo.keychainId + '&side=front')).status, 200);
 const codes = ok(await admin('codes')).issued;
 assert.deepEqual(codes.map((x) => x.keychainId), [demo.keychainId]);
+assert.equal(codes[0].code, undefined);
+// 持ち主を外す：このキーホルダーだけ未登録に戻り、アカウントともう 1 個は残る
 ok(await admin('reset', { keychainId: C.keychainId }));
-assert.equal(ok(await api(me3, 'tag', { k: C.keychainId })).state, 'unregistered');
+const tc = ok(await api(anon, 'tag', { k: C.keychainId }));
+assert.equal(tc.state, 'unregistered');
+assert.equal(tc.profile, undefined); // 前の持ち主のプロフィールは返さない
+assert.notEqual((await get('/api/image?k=' + C.keychainId + '&side=thumb')).status, 200);
+assert.equal(ok(await api(me3, 'mine')).keychains.length, 1);
+assert.equal(ok(await api(me3, 'tag', { k: B.keychainId })).state, 'own');
+// 外したあとは、次にタッチした人が持ち主になれる
+const next = jar();
+const cn = ok(await api(next, 'claim', { k: C.keychainId }));
+ok(await api(next, 'claim_url', { claimToken: cn.claimToken, url: 'https://example.com/next' }));
+// URLだけのものも、外せばまた登録できる
+ok(await admin('reset', { keychainId: A.keychainId }));
+assert.equal(ok(await api(anon, 'tag', { k: A.keychainId })).state, 'unregistered');
+// 外したタグに触ると、前の URL へは飛ばず、はじめての画面が出る（キャッシュもしない）
+r = await get('/?k=' + A.keychainId);
+assert.equal(r.status, 200);
+assert.match(r.headers.get('cache-control') || '', /no-store/);
 assert.equal((await fetch(BASE + '/admin/api', { method: 'POST', headers: { Origin: 'https://evil.example', 'Content-Type': 'application/json' }, body: '{"action":"overview"}' })).status, 403);
 assert.equal((await fetch(BASE + '/api', { method: 'POST', headers: { Origin: 'https://evil.example', 'Content-Type': 'application/json' }, body: '{"action":"tag"}' })).status, 403);
 

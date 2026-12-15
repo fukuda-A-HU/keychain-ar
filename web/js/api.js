@@ -35,7 +35,7 @@ export const api = {
   isLoggedIn: () => loggedIn(),
   // タグ
   tag: (k, setup = false) => call('tag', { k, setup }),
-  claim: (k, code) => call('claim', { k, code }),
+  claim: (k) => call('claim', { k }),
   claimUrl: (claimToken, url) => call('claim_url', { claimToken, url }),
   claimAttach: (claimToken, copyFrom = '') => call('claim_attach', { claimToken, copyFrom }),
   // 持ち主

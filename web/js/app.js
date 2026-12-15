@@ -53,7 +53,7 @@ const codeInput = (id) => `<input id="${id}" class="input code" inputmode="numer
 const ICON_CUBE = '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M3 7l9 5 9-5M12 12v10"/></svg>';
 const ICON_CHEV = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
 
-// 登録コードを確かめたあとの合札（30 分だけ有効。タブを閉じると消える）
+// 登録をはじめたときの合札（30 分だけ有効。タブを閉じると消える）
 const claimKey = () => 'kar_claim_' + K;
 const getClaim = () => sessionStorage.getItem(claimKey()) || '';
 const setClaim = (t) => (t ? sessionStorage.setItem(claimKey(), t) : sessionStorage.removeItem(claimKey()));
@@ -84,7 +84,8 @@ function route(t) {
     return show(`<section class="card center"><p class="big">このキーホルダーは見つかりません</p>
       <p class="muted">タグの読み取りがうまくいかなかったかもしれません。もう一度タッチしてください。</p></section>`);
   }
-  if (t.state === 'unregistered' || t.state === 'url') return codeScreen(t);
+  if (t.state === 'unregistered') return beginClaim();
+  if (t.state === 'url') return urlInfoScreen(t.linkUrl);
   if (t.state === 'own') return ownRoute(t.keychain, t.keychainCount);
   return othersScreen(t);
 }
@@ -114,31 +115,29 @@ async function home() {
   on('#logout', (e) => busy(e.currentTarget, async () => { await api.logout(); home(); }));
 }
 
-// ───────────── 登録コード（A1） ─────────────
+// ───────────── 登録をはじめる（A1） ─────────────
 
-function codeScreen(t) {
-  const isUrl = t.state === 'url';
-  show(`<h1 class="title">${isUrl ? 'つないでいるURLを変える' : 'このキーホルダーを登録します'}</h1>
-    ${isUrl ? `<section class="card"><div class="muted">いまのURL</div><a class="linkout" href="${h(t.linkUrl)}" target="_blank" rel="noopener noreferrer">${h(linkText(t.linkUrl))}</a></section>` : ''}
-    <section class="card stack">
-      <label class="label" for="code">登録コード</label>
-      ${codeInput('code')}
-      <p class="muted small">台紙に書いてある6桁の数字です。</p>
-      <button class="btn btn-primary" id="next">次へ</button>
-      <p class="err"></p>
-    </section>`);
-  const go = (e) => busy($('#next'), async () => {
-    if (e) e.preventDefault();
-    const r = await api.claim(K, $('#code').value);
-    setClaim(r.claimToken);
-    chooseScreen({ isUrl, linkUrl: r.linkUrl });
-  });
-  on('#next', () => go());
-  on('#code', (e) => { if (e.key === 'Enter') go(e); }, 'keydown');
+/** 未登録のキーホルダー：最初にタッチした人が持ち主になる */
+async function beginClaim() {
+  loading();
+  let r;
+  try { r = await api.claim(K); } catch (e) {
+    if (e.code === 'registered') return start();
+    return errorScreen(e.message);
+  }
+  setClaim(r.claimToken);
+  chooseScreen();
 }
 
-/** コードのあと：アカウントにつなぐか、URL だけつなぐか */
-function chooseScreen({ isUrl, linkUrl }) {
+/** URL だけつないであるキーホルダー（台紙の QR から開いたとき） */
+function urlInfoScreen(linkUrl) {
+  show(`<h1 class="title">URLにつないであります</h1>
+    <section class="card"><div class="muted">いまのURL</div><a class="linkout" href="${h(linkUrl)}" target="_blank" rel="noopener noreferrer">${h(linkText(linkUrl))}</a></section>
+    <p class="muted small center">URLを変えたいときや、プロフィールとARを使いたいときは、お店のスタッフに伝えてください。</p>`);
+}
+
+/** アカウントにつなぐか、URL だけつなぐか */
+function chooseScreen() {
   if (api.isLoggedIn()) return addScreen();
   show(`<h1 class="title">登録のしかたを選んでください</h1>
     <section class="card stack">
@@ -150,26 +149,26 @@ function chooseScreen({ isUrl, linkUrl }) {
     <section class="card stack">
       <div class="big">URLだけつなぐ</div>
       <p class="muted small">タッチした人を、決めたURLにそのまま案内します。アカウントはいりません。</p>
-      <button class="btn btn-ghost" id="url">${isUrl ? 'URLを変える' : 'URLだけつなぐ'}</button>
+      <button class="btn btn-ghost" id="url">URLだけつなぐ</button>
     </section>`);
   on('#signup', () => signupScreen());
   on('#login', () => loginScreen({ title: 'ログインしてこのキーホルダーを追加', after: addScreen }));
-  on('#url', () => urlScreen(linkUrl));
+  on('#url', () => urlScreen());
 }
 
 // ───────────── URL だけ（U1・U2） ─────────────
 
-function urlScreen(current = '') {
+function urlScreen() {
   show(`<h1 class="title">つなぐURL</h1>
     <section class="card stack">
       <label class="label" for="url">URL</label>
-      <input id="url" class="input" type="url" inputmode="url" placeholder="https://" value="${h(current)}">
+      <input id="url" class="input" type="url" inputmode="url" placeholder="https://">
       <p class="muted small">X や Instagram のプロフィール、お店のページなど。http:// か https:// で始まるURLにしてください。</p>
       <button class="btn btn-primary" id="save">つなぐ</button>
       <p class="err"></p>
     </section>
     <button class="btn btn-ghost" id="back">戻る</button>`);
-  on('#back', () => chooseScreen({ isUrl: !!current, linkUrl: current }));
+  on('#back', () => chooseScreen());
   on('#save', (e) => busy(e.currentTarget, async () => {
     const r = await api.claimUrl(getClaim(), $('#url').value.trim());
     setClaim('');
@@ -177,7 +176,7 @@ function urlScreen(current = '') {
       <p class="muted">次からタッチすると、このURLが開きます。</p>
       <a class="linkout" href="${h(r.linkUrl)}" target="_blank" rel="noopener noreferrer">${h(linkText(r.linkUrl))}</a></section>
       <a class="btn btn-ghost" href="${h(r.linkUrl)}" rel="noopener noreferrer">開いてみる</a>
-      <p class="muted small center">変えるときは、台紙のQRコードを読み取ってください。</p>`);
+      <p class="muted small center">あとから変えるときは、お店のスタッフに伝えてください。</p>`);
   }));
 }
 
@@ -195,7 +194,7 @@ function signupScreen() {
       <p class="err"></p>
     </section>
     <button class="btn btn-ghost" id="back">戻る</button>`);
-  on('#back', () => chooseScreen({}));
+  on('#back', () => chooseScreen());
   on('#send', (e) => busy(e.currentTarget, async () => {
     const email = $('#email').value, pw = $('#pw').value;
     const r = await api.signupStart(email, pw);
@@ -250,7 +249,7 @@ function loginScreen({ title = '持ち主の方のログイン', after }) {
       <button class="link-btn" id="forgot">パスワードを忘れた</button>
     </section>
     <button class="btn btn-ghost" id="back">戻る</button>`);
-  on('#back', () => (getClaim() ? chooseScreen({}) : start()));
+  on('#back', () => (getClaim() ? chooseScreen() : start()));
   on('#forgot', () => resetScreen({ after }));
   const go = () => busy($('#send'), async () => {
     const email = $('#email').value, pw = $('#pw').value;

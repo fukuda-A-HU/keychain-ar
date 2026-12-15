@@ -71,25 +71,25 @@ async function overview(d, { env, email }) {
   };
 }
 
-/** 番号と登録コードを発行する。印刷用の一覧（URL・コード・QR）を返す */
+/** 番号を発行する。印刷用の一覧（URL・QR）を返す */
 async function issue(d, { env, url }) {
   const made = await issueKeychains(env, d.count, { demo: !!d.demo, origin: url.origin });
   return { status: 'ok', issued: made };
 }
 
-/** まだ登録されていないキーホルダーの登録コード（印刷し直し用） */
+/** まだ登録されていないキーホルダーの一覧（印刷し直し用） */
 async function codes(d, { env }) {
-  const { results } = await env.DB.prepare("SELECT keychain_id, number, reg_code, is_demo FROM keychains WHERE kind = '' ORDER BY is_demo, number").all();
+  const { results } = await env.DB.prepare("SELECT keychain_id, number, is_demo FROM keychains WHERE kind = '' ORDER BY is_demo, number").all();
   return {
     status: 'ok',
     issued: results.map((k) => ({
-      keychainId: k.keychain_id, number: k.number, numberText: numberText(k.number, k.is_demo), code: k.reg_code,
+      keychainId: k.keychain_id, number: k.number, numberText: numberText(k.number, k.is_demo),
       tagUrl: tagUrl(env, k.keychain_id), setupUrl: setupUrl(env, k.keychain_id),
     })),
   };
 }
 
-/** 登録を消す（発行したばかりの状態に戻す） */
+/** 持ち主を外す（このキーホルダーだけ発行したばかりの状態に戻す。アカウントは消さない） */
 async function reset_(d, { env }) {
   await resetKeychain(env, String(d.keychainId || ''));
   return { status: 'ok' };

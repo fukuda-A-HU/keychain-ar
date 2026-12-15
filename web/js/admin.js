@@ -1,4 +1,4 @@
-// 管理画面：キーホルダーの表、番号と登録コードの発行（印刷用の一覧）、登録を消す
+// 管理画面：キーホルダーの表、番号の発行（印刷用の一覧）、持ち主を外す
 // 入口は Cloudflare Access が守る。ここの API（/admin/api）もサーバー側で同じ確認をする
 import qrcode from '../vendor/qrcode/qrcode.mjs';
 
@@ -70,10 +70,10 @@ function render() {
   const rows = data.rows.filter((r) => !q || [r.number, r.email, r.name, r.linkUrl, r.character && r.character.name].some((v) => v && String(v).toLowerCase().includes(q)));
   const trs = rows.map((r) => {
     const qrBtn = el('button', { className: 'btn btn-ghost btn-small', textContent: 'タグのQR', onclick: () => showQr(r.tagUrl) });
-    const reset = el('button', { className: 'btn btn-danger btn-small', textContent: '登録を消す' });
+    const reset = el('button', { className: 'btn btn-danger btn-small', textContent: '持ち主を外す' });
     reset.disabled = !r.kind;
     reset.onclick = () => {
-      if (!confirm(`${r.number} の登録を消して、未登録に戻しますか？\nプロフィール・画像・URLが消え、元に戻せません。番号と登録コードはそのままです。`)) return;
+      if (!confirm(`${r.number} の持ち主を外して、未登録に戻しますか？\nこのキーホルダーのプロフィール・画像・キャラ・URLが消え、元に戻せません。\nアカウントと、その人のほかのキーホルダーはそのままです。次にタッチした人が持ち主になります。`)) return;
       busy(reset, async () => { await call('reset', { keychainId: r.keychainId }); await load(); });
     };
     const kindCell = el('td', {}, el('span', { className: 'kind kind-' + (r.kind || 'none'), textContent: r.kindText }));
@@ -99,7 +99,7 @@ function render() {
   $('table').querySelector('tbody').replaceChildren(...(trs.length ? trs : [el('tr', {}, el('td', { colSpan: 10, className: 'muted', textContent: q ? '見つかりません' : 'まだありません。「番号を発行」から作ってください' }))]));
 }
 
-/** 印刷用の一覧（番号・登録コード・台紙のQR・タグに書くURL） */
+/** 印刷用の一覧（番号・台紙のQR・タグに書くURL） */
 function showSheet(title, items) {
   $('sheetTitle').textContent = title;
   $('sheetBody').replaceChildren(...items.map((m) => {
@@ -109,7 +109,6 @@ function showSheet(title, items) {
       qr,
       el('div', { className: 'sheet-text' },
         el('div', { className: 'sheet-no', textContent: m.numberText }),
-        el('div', {}, '登録コード ', el('b', { className: 'sheet-code', textContent: m.code })),
         el('div', { className: 'sheet-url' }, 'タグに書くURL', el('br'), el('code', { textContent: m.tagUrl })),
       ));
   }));
