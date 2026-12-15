@@ -1,5 +1,5 @@
 // IndexedDB の小さなラッパー（AR マーカーのキャッシュ）
-const DB = 'keychain-ar';
+const DB = 'print-keyholder';
 let dbp;
 function db() {
   dbp ||= new Promise((resolve, reject) => {
@@ -30,10 +30,10 @@ export function randomId(n = 24) {
   return Array.from(a, (b) => c[b % 62]).join('');
 }
 
-/** ログイン中か（サーバーが付ける目印のクッキー kar_in=1。本物のログイン情報は HttpOnly で見えない） */
+/** ログイン中か（サーバーが付ける目印のクッキー pk_in=1。本物のログイン情報は HttpOnly で見えない） */
 export function loggedIn() {
-  return /(?:^|;\s*)kar_in=1(?:;|$)/.test(document.cookie);
+  return /(?:^|;\s*)pk_in=1(?:;|$)/.test(document.cookie);
 }
 export function clearSession() {
-  document.cookie = 'kar_in=; Path=/; Max-Age=0; Secure; SameSite=Lax';
+  document.cookie = 'pk_in=; Path=/; Max-Age=0; Secure; SameSite=Lax';
 }

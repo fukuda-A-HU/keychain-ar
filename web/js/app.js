@@ -54,14 +54,14 @@ const ICON_CUBE = '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 2
 const ICON_CHEV = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
 
 // 登録をはじめたときの合札（30 分だけ有効。タブを閉じると消える）
-const claimKey = () => 'kar_claim_' + K;
+const claimKey = () => 'pk_claim_' + K;
 const getClaim = () => sessionStorage.getItem(claimKey()) || '';
 const setClaim = (t) => (t ? sessionStorage.setItem(claimKey(), t) : sessionStorage.removeItem(claimKey()));
 // 最初の設定の途中か（このタブの中だけ）
-const setupKey = () => 'kar_setup_' + K;
+const setupKey = () => 'pk_setup_' + K;
 const inSetup = () => sessionStorage.getItem(setupKey()) === '1';
 const setSetup = (v) => (v ? sessionStorage.setItem(setupKey(), '1') : sessionStorage.removeItem(setupKey()));
-const skipKey = (what) => 'kar_skip_' + what + '_' + K;
+const skipKey = (what) => 'pk_skip_' + what + '_' + K;
 const skipped = (what) => sessionStorage.getItem(skipKey(what)) === '1';
 const skip = (what) => sessionStorage.setItem(skipKey(what), '1');
 
@@ -635,12 +635,12 @@ function ownerScreen(kc, count) {
     </details>
     <button class="btn btn-ghost" id="logout">ログアウト</button>
     <p class="err"></p>`);
-  let mode = sessionStorage.getItem('kar_armode') || '60';
+  let mode = sessionStorage.getItem('pk_armode') || '60';
   const markSeg = () => $$('.seg button').forEach((b) => b.classList.toggle('sel', arOn && b.dataset.m === mode));
   markSeg();
   const setAr = (m, btn) => busy(btn, async () => {
     const r = await api.arSet(kc.keychainId, m);
-    if (m !== 'off') { mode = m; sessionStorage.setItem('kar_armode', m); }
+    if (m !== 'off') { mode = m; sessionStorage.setItem('pk_armode', m); }
     ownerScreen(r.keychain, count);
   });
   on('#toggle', (e) => setAr(arOn ? 'off' : mode, e.currentTarget));

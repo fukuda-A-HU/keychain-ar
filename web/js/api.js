@@ -1,5 +1,5 @@
 // サーバー（同じサイトの Worker の /api）とのやりとり
-// ログインはクッキー（HttpOnly）で、このページからは見えない。kar_in=1 の目印だけで「ログイン中か」を判断する
+// ログインはクッキー（HttpOnly）で、このページからは見えない。pk_in=1 の目印だけで「ログイン中か」を判断する
 import { CONFIG } from './config.js';
 import { loggedIn, clearSession } from './store.js';
 

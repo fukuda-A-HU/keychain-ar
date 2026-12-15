@@ -8,7 +8,7 @@
  *   /admin・/admin/api・/admin/gmail … 管理画面（Cloudflare Access で守る。worker/access.js）
  *   それ以外             … site/ の静的ファイル
  *
- * ログインはクッキー kar_sid（HttpOnly）。kar_in=1 はページが「ログイン中か」を知るための目印だけ
+ * ログインはクッキー pk_sid（HttpOnly）。pk_in=1 はページが「ログイン中か」を知るための目印だけ
  */
 import { AppError, json, randomId, b64url, toQuery, escapeHtml } from './lib.js';
 import { tokenRequest, saveTokens, hubGet, redirectUri, hubBase } from './vroid.js';
@@ -118,7 +118,7 @@ const ACTIONS = {
 };
 
 async function apiEntry(request, env) {
-  if (request.method !== 'POST') return json({ status: 'ok', message: 'keychain-ar is running' });
+  if (request.method !== 'POST') return json({ status: 'ok', message: 'print-keyholder is running' });
   // このサイトのページからの操作だけ受ける
   const origin = request.headers.get('Origin');
   if (origin && origin !== new URL(request.url).origin) return json({ status: 'error', message: '不明な操作です' }, { status: 403 });

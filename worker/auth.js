@@ -1,4 +1,4 @@
-// 持ち主のアカウント：メール＋パスワード、そのたびにメールの 6 桁コード。ログインはクッキー kar_sid（HttpOnly）
+// 持ち主のアカウント：メール＋パスワード、そのたびにメールの 6 桁コード。ログインはクッキー pk_sid（HttpOnly）
 import { AppError, randomId, randomDigits, sha256, readCookie, b64url, sameText } from './lib.js';
 import { sendCode } from './mail.js';
 
@@ -51,8 +51,8 @@ function validEmail(e) {
 export function sessionCookies(sid) {
   const age = sid ? SESSION_DAYS * 86400 : 0;
   return [
-    `kar_sid=${sid}; Path=/; Max-Age=${age}; HttpOnly; Secure; SameSite=Lax`,
-    `kar_in=${sid ? 1 : ''}; Path=/; Max-Age=${age}; Secure; SameSite=Lax`,
+    `pk_sid=${sid}; Path=/; Max-Age=${age}; HttpOnly; Secure; SameSite=Lax`,
+    `pk_in=${sid ? 1 : ''}; Path=/; Max-Age=${age}; Secure; SameSite=Lax`,
   ];
 }
 
@@ -65,7 +65,7 @@ async function startSession(ctx, accountId) {
 
 /** ログイン中のアカウント（いなければ null） */
 export async function sessionAccount(env, request) {
-  const sid = readCookie(request, 'kar_sid');
+  const sid = readCookie(request, 'pk_sid');
   if (!sid) return null;
   const row = await env.DB.prepare(
     'SELECT a.*, s.created_at AS session_at FROM sessions s JOIN accounts a ON a.account_id = s.account_id WHERE s.sid_hash = ?',
@@ -193,7 +193,7 @@ export async function resetFinish(d, ctx) {
 }
 
 export async function logout(d, ctx) {
-  const sid = readCookie(ctx.request, 'kar_sid');
+  const sid = readCookie(ctx.request, 'pk_sid');
   if (sid) await ctx.env.DB.prepare('DELETE FROM sessions WHERE sid_hash = ?').bind(await sha256(sid)).run();
   ctx.cookies.push(...sessionCookies(''));
   return { status: 'ok' };
