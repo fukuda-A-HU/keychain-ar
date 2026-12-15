@@ -1,4 +1,5 @@
-// キーホルダー（タグ）。番号を先に発行し、最初にタッチした人が「URL だけ」か「プロフィール・AR」として登録する。
+// キーホルダー（タグ）。NTAG213 の UID ミラーで、全タグに同じ URL（/t/00000000000000）を書き、読まれるたびに UID が入る。
+// 知らない UID は最初にタッチした人が登録をはじめたときに作り、その人が「URL だけ」か「プロフィール・AR」として登録する。
 // 間違った人が登録したときは、管理画面で持ち主を外す（未登録に戻す）
 import { AppError, randomId, sha256, safeLink, decodeDataUrl, cleanText, iso } from './lib.js';
 import { requireAccount, sessionAccount } from './auth.js';
@@ -16,14 +17,35 @@ export const LINK_LABELS = ['X', 'Instagram', 'TikTok', 'YouTube', 'BOOTH', 'pix
 // ▲▲▲ 設定 ▲▲▲
 
 export const appUrl = (env) => env.APP_URL.replace(/\/?$/, '/');
-export const tagUrl = (env, id) => appUrl(env) + '?k=' + id;
-export const setupUrl = (env, id) => appUrl(env) + '?k=' + id + '&setup=1';
+export const TAG_PLACEHOLDER = '00000000000000';
+/** タグの UID（16 進 14 桁。小文字にそろえて keychain_id にする）。全部 0 はミラーが効いていない */
+export const isUid = (k) => /^[0-9a-f]{14}$/.test(String(k || '')) && String(k) !== TAG_PLACEHOLDER;
+export const uidText = (k) => (isUid(k) ? String(k).toUpperCase() : '');
+export const tagTemplateUrl = (env) => appUrl(env) + 't/' + TAG_PLACEHOLDER;
+export const tagUrl = (env, id) => (isUid(id) ? appUrl(env) + 't/' + uidText(id) : appUrl(env) + '?k=' + id);
 export const numberText = (n, demo) => (demo ? 'DEMO-' : 'K-') + String(n).padStart(4, '0');
 const validId = (k) => /^[a-z0-9]{6,20}$/.test(String(k || ''));
 
 export async function findKeychain(env, k) {
   if (!validId(k)) return null;
   return env.DB.prepare('SELECT * FROM keychains WHERE keychain_id = ?').bind(String(k)).first();
+}
+
+/** はじめての UID のキーホルダーをつくる（番号は通し番号。すでにあればそのまま） */
+async function createForUid(env, k) {
+  const now = Date.now();
+  for (let i = 0; i < 3; i++) {
+    try {
+      await env.DB.prepare(
+        'INSERT INTO keychains (keychain_id, number, created_at, updated_at) ' +
+        'SELECT ?, COALESCE(MAX(number), 0) + 1, ?, ? FROM keychains WHERE true ON CONFLICT(keychain_id) DO NOTHING',
+      ).bind(k, now, now).run();
+      break;
+    } catch (e) {
+      if (i === 2) throw e; // 番号がぶつかったときだけ、もう一度
+    }
+  }
+  return findKeychain(env, k);
 }
 
 /** ログイン中の人が持ち主のキーホルダー（違えば例外） */
@@ -68,7 +90,7 @@ function ownerView(kc, account) {
 
 // ───────────── 発行（管理画面から） ─────────────
 
-/** 番号を n 個つくる。demo なら標準マーカー（表・裏）を先に入れておく */
+/** デモ用など、タグの UID を使わないキーホルダーを n 個つくる。demo なら標準マーカー（表・裏）を先に入れておく */
 export async function issueKeychains(env, n, { demo = false, origin = '' } = {}) {
   n = Math.max(1, Math.min(200, Number(n) || 1));
   const { last } = await env.DB.prepare('SELECT COALESCE(MAX(number), 0) AS last FROM keychains').first();
@@ -90,7 +112,7 @@ export async function issueKeychains(env, n, { demo = false, origin = '' } = {})
     }
   }
   await env.DB.batch(stmts);
-  return made.map((m) => ({ ...m, numberText: numberText(m.number, demo), tagUrl: tagUrl(env, m.keychainId), setupUrl: setupUrl(env, m.keychainId) }));
+  return made.map((m) => ({ ...m, numberText: numberText(m.number, demo), tagUrl: tagUrl(env, m.keychainId) }));
 }
 
 /** 持ち主を外して、発行したばかりの状態に戻す（番号・タグの URL はそのまま。アカウントとその人のほかのキーホルダーは残る） */
@@ -115,9 +137,9 @@ export async function resetKeychain(env, k) {
 export async function tag(d, ctx) {
   const { env } = ctx;
   const kc = await findKeychain(env, d.k);
-  if (!kc) return { status: 'ok', state: 'unknown' };
   const account = await sessionAccount(env, ctx.request);
   const base = { status: 'ok', loggedIn: !!account, email: account ? account.email : '' };
+  if (!kc) return isUid(d.k) ? { ...base, state: 'unregistered' } : { status: 'ok', state: 'unknown' };
   if (!kc.kind) return { ...base, state: 'unregistered' };
   if (kc.kind === 'url') return { ...base, state: 'url', linkUrl: kc.link_url };
   if (account && account.account_id === kc.account_id) {
@@ -143,7 +165,8 @@ export async function countTap(env, k) {
 /** 未登録のキーホルダーの登録をはじめる。30 分だけ使える claimToken を返す（コードはいらない。最初にタッチした人が持ち主） */
 export async function claim(d, ctx) {
   const { env } = ctx;
-  const kc = await findKeychain(env, d.k);
+  let kc = await findKeychain(env, d.k);
+  if (!kc && isUid(d.k)) kc = await createForUid(env, String(d.k));
   if (!kc) throw new AppError('このキーホルダーは見つかりません');
   if (kc.kind) throw new AppError('このキーホルダーは登録済みです。持ち主の方はログインしてください', 'registered');
   const now = Date.now();

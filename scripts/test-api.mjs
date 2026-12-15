@@ -33,24 +33,44 @@ const get = (path, j, redirect = 'manual') => fetch(path.startsWith('http') ? pa
 
 const step = (t) => console.log('・' + t);
 
-step('番号を発行');
-const iss = ok(await admin('issue', { count: 3 })).issued;
-assert.equal(iss.length, 3);
-const demo = ok(await admin('issue', { count: 1, demo: true })).issued[0];
+step('タグのUID（事前の発行なし）とデモ');
+const uid = (hex) => ({ keychainId: hex.toLowerCase(), uid: hex.toUpperCase() });
+const [A, B, C] = [uid('04A1B2C3D4E5F6'), uid('04112233445566'), uid('04AABBCCDDEEFF')];
+const demo = ok(await admin('demo')).made;
 assert.match(demo.numberText, /^DEMO-/);
-const [A, B, C] = iss;
+assert.match(demo.tagUrl, /\?k=/);
 const anon = jar();
+assert.equal(ok(await admin('overview')).tagTemplateUrl, BASE.replace(/\/?$/, '/') + 't/00000000000000');
+// UID ミラーで来たタグ：小文字にそろえてタグのページへ
+let r = await get('/t/' + A.uid);
+assert.equal(r.status, 302);
+assert.equal(r.headers.get('location'), BASE + '/?k=' + A.keychainId);
+assert.match(r.headers.get('cache-control') || '', /no-store/);
+// ミラーが効いていない（全部 0）・形がおかしい
+r = await get('/t/00000000000000');
+assert.equal(r.status, 200);
+assert.match(await r.text(), /タグの設定が終わっていません/);
+assert.equal((await get('/t/xyz')).status, 404);
+assert.equal((await get('/t/04A1B2C3D4E5F')).status, 404);
+assert.equal((await get('/t/04A1B2C3D4E5FG')).status, 404);
 
 step('未登録のタグ');
 assert.equal(ok(await api(anon, 'tag', { k: A.keychainId })).state, 'unregistered');
+assert.equal(ok(await admin('overview')).rows.length, 1); // 見ただけでは作らない（デモだけ）
 assert.equal(ok(await api(anon, 'tag', { k: 'nope123' })).state, 'unknown');
-assert.equal(A.code, undefined); // 登録コードはもうない
+assert.equal(ok(await api(anon, 'tag', { k: '00000000000000' })).state, 'unknown');
+ng(await api(anon, 'claim', { k: 'nope123' }));
 
 step('URLだけ');
 const ca = ok(await api(anon, 'claim', { k: A.keychainId }));
+ok(await api(jar(), 'claim', { k: A.keychainId })); // 登録を終えるまでは、ほかの人もはじめられる（作り直さない）
+assert.equal(ok(await admin('overview')).rows.length, 2);
 ng(await api(anon, 'claim_url', { claimToken: ca.claimToken, url: 'javascript:alert(1)' }), 'url');
 ok(await api(anon, 'claim_url', { claimToken: ca.claimToken, url: 'https://example.com/me' }));
-let r = await get('/?k=' + A.keychainId);
+r = await get('/?k=' + A.keychainId);
+assert.equal(r.status, 302);
+assert.equal(r.headers.get('location'), 'https://example.com/me');
+r = await get('/t/' + A.uid);
 assert.equal(r.status, 302);
 assert.equal(r.headers.get('location'), 'https://example.com/me');
 r = await get('/?k=' + A.keychainId + '&setup=1');
@@ -186,9 +206,14 @@ assert.equal(rowB.verified, true);
 assert.equal(rowB.vroid, 'モック太郎');
 assert.equal(ov.rows.find((x) => x.keychainId === A.keychainId).linkUrl, 'https://example.com/me');
 assert.equal((await fetch(BASE + '/admin/api/image?k=' + demo.keychainId + '&side=front')).status, 200);
-const codes = ok(await admin('codes')).issued;
-assert.deepEqual(codes.map((x) => x.keychainId), [demo.keychainId]);
-assert.equal(codes[0].code, undefined);
+assert.equal(rowB.uid, B.uid);
+assert.equal(rowB.tagUrl, BASE.replace(/\/?$/, '/') + 't/' + B.uid);
+assert.deepEqual(ov.rows.filter((x) => x.isDemo).map((x) => x.keychainId), [demo.keychainId]);
+assert.equal(ov.rows.find((x) => x.isDemo).uid, '');
+assert.equal((await admin('issue', { count: 3 })).status, 'error'); // 番号の発行はもうない
+assert.equal((await admin('codes')).status, 'error');
+// 番号は通し番号
+assert.deepEqual(ov.rows.filter((x) => !x.isDemo).map((x) => x.number).sort(), ['K-0002', 'K-0003', 'K-0004']);
 // 持ち主を外す：このキーホルダーだけ未登録に戻り、アカウントともう 1 個は残る
 ok(await admin('reset', { keychainId: C.keychainId }));
 const tc = ok(await api(anon, 'tag', { k: C.keychainId }));
@@ -208,6 +233,8 @@ assert.equal(ok(await api(anon, 'tag', { k: A.keychainId })).state, 'unregistere
 r = await get('/?k=' + A.keychainId);
 assert.equal(r.status, 200);
 assert.match(r.headers.get('cache-control') || '', /no-store/);
+r = await get('/t/' + A.uid);
+assert.equal(r.headers.get('location'), BASE + '/?k=' + A.keychainId);
 assert.equal((await fetch(BASE + '/admin/api', { method: 'POST', headers: { Origin: 'https://evil.example', 'Content-Type': 'application/json' }, body: '{"action":"overview"}' })).status, 403);
 assert.equal((await fetch(BASE + '/api', { method: 'POST', headers: { Origin: 'https://evil.example', 'Content-Type': 'application/json' }, body: '{"action":"tag"}' })).status, 403);
 

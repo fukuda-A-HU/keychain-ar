@@ -2,8 +2,6 @@
 .app.admin { max-width: 1280px; }
 .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .toolbar .grow { flex: 1; }
-.issue { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-.issue label { font-size: 14px; display: flex; gap: 6px; align-items: center; }
 .input.num { width: 80px; padding: 8px 10px; }
 .input.search { width: 240px; padding: 8px 12px; font-size: 14px; }
 .chk input { width: 18px; height: 18px; }
@@ -27,16 +25,11 @@ dialog::backdrop { background: rgba(0, 0, 0, .4); }
 .kind-url { background: #e6f4ea; color: #1e6b34; }
 .kind-none { background: #f0eff4; color: var(--muted); }
 .ar-on { color: #3f27b3; font-weight: 700; white-space: nowrap; }
-.sheet { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; margin-top: 12px; }
-.sheet-item { display: flex; gap: 12px; align-items: center; border: 1px solid var(--line); border-radius: 12px; padding: 10px; break-inside: avoid; }
-.sheet-qr { width: 110px; height: 110px; }
-.sheet-text { font-size: 13px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.sheet-no { font-size: 18px; font-weight: 800; }
-.sheet-code { font-size: 18px; letter-spacing: .15em; font-variant-numeric: tabular-nums; }
-.sheet-url code { font-size: 11px; overflow-wrap: anywhere; }
 @media print {
   .no-print { display: none !important; }
   body { background: #fff; }
-  .print-sheet { border: 0; padding: 0; }
-  .sheet { grid-template-columns: repeat(2, 1fr); }
 }
+
+.tagurl { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.tagurl code { font-size: 13px; overflow-wrap: anywhere; background: var(--soft, #f3f3f3); padding: 4px 8px; border-radius: 6px; }
+.uid { font-family: ui-monospace, monospace; letter-spacing: .03em; }

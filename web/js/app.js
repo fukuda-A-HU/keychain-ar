@@ -4,7 +4,7 @@ import { CONFIG } from './config.js';
 import { pickPhoto, fileToCanvas, detectCorners, warp, cornerEditor, squareCropper, toJpeg } from './capture.js';
 
 const P = new URLSearchParams(location.search);
-const K = P.get('k') || '';
+const K = (P.get('k') || '').toLowerCase();
 const SETUP = P.has('setup');
 const view = document.getElementById('view');
 const appEl = document.getElementById('app');

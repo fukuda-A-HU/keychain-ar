@@ -1,6 +1,6 @@
 // 管理画面の API（/admin/api）。入口で Cloudflare Access の確認を通った人だけがここに来る
 import { AppError, json, iso } from './lib.js';
-import { imageResponse, issueKeychains, resetKeychain, numberText, tagUrl, setupUrl, appUrl } from './keychains.js';
+import { imageResponse, issueKeychains, resetKeychain, numberText, tagUrl, tagTemplateUrl, uidText, appUrl } from './keychains.js';
 import { mailAccount } from './mail.js';
 
 export async function adminApi(request, env, url, email) {
@@ -27,8 +27,7 @@ export async function adminApi(request, env, url, email) {
 
 const ACTIONS = {
   overview,
-  issue,
-  codes,
+  demo,
   reset: reset_,
 };
 
@@ -45,10 +44,12 @@ async function overview(d, { env, email }) {
     status: 'ok',
     email,
     appUrl: appUrl(env),
+    tagTemplateUrl: tagTemplateUrl(env),
     mailFrom: await mailAccount(env),
     rows: results.map((k) => ({
       keychainId: k.keychain_id,
       number: numberText(k.number, k.is_demo),
+      uid: uidText(k.keychain_id),
       isDemo: !!k.is_demo,
       kind: k.kind || '',
       kindText: kindText(k.kind),
@@ -66,27 +67,14 @@ async function overview(d, { env, email }) {
       lastTapAt: iso(k.last_tap_at),
       registeredAt: iso(k.registered_at),
       tagUrl: tagUrl(env, k.keychain_id),
-      setupUrl: setupUrl(env, k.keychain_id),
     })),
   };
 }
 
-/** 番号を発行する。印刷用の一覧（URL・QR）を返す */
-async function issue(d, { env, url }) {
-  const made = await issueKeychains(env, d.count, { demo: !!d.demo, origin: url.origin });
-  return { status: 'ok', issued: made };
-}
-
-/** まだ登録されていないキーホルダーの一覧（印刷し直し用） */
-async function codes(d, { env }) {
-  const { results } = await env.DB.prepare("SELECT keychain_id, number, is_demo FROM keychains WHERE kind = '' ORDER BY is_demo, number").all();
-  return {
-    status: 'ok',
-    issued: results.map((k) => ({
-      keychainId: k.keychain_id, number: k.number, numberText: numberText(k.number, k.is_demo),
-      tagUrl: tagUrl(env, k.keychain_id), setupUrl: setupUrl(env, k.keychain_id),
-    })),
-  };
+/** デモ用のキーホルダーを 1 つ作る（標準マーカー入り。タグは使わず、QR の URL で開く） */
+async function demo(d, { env, url }) {
+  const [made] = await issueKeychains(env, 1, { demo: true, origin: url.origin });
+  return { status: 'ok', made };
 }
 
 /** 持ち主を外す（このキーホルダーだけ発行したばかりの状態に戻す。アカウントは消さない） */

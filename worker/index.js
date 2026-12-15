@@ -19,7 +19,7 @@ import {
   signupStart, signupFinish, loginStart, loginFinish, resetStart, resetFinish, logout, requireAccount, sessionAccount,
 } from './auth.js';
 import {
-  findKeychain, countTap, tag, claim, claimUrl, claimAttach, mine, ownKeychainView, profileSave, thumbSave, markerSave,
+  findKeychain, countTap, isUid, TAG_PLACEHOLDER, tag, claim, claimUrl, claimAttach, mine, ownKeychainView, profileSave, thumbSave, markerSave,
   characters, previewModel, setCharacter, arSet, modelUrl, markerImages, imageEntry, appUrl,
 } from './keychains.js';
 
@@ -31,6 +31,7 @@ export default {
     const path = url.pathname;
     try {
       if ((path === '/' || path === '/index.html') && request.method === 'GET') return await tagPage(request, env, url);
+      if (path.startsWith('/t/') && request.method === 'GET') return await uidEntry(request, env, url);
       if (path === '/api' || path === '/api/') return await apiEntry(request, env);
       if (path === '/api/image' && request.method === 'GET') return await imageEntry(request, env, url);
       if (path === '/oauth/callback') return await oauthCallback(request, env, url);
@@ -52,9 +53,28 @@ export default {
 
 // ───────────── タグのページ ─────────────
 
+const plainPage = (title, body, status = 200) => new Response(
+  `<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${title}</title><link rel="stylesheet" href="/css/app.css"></head>` +
+  `<body><div class="app"><main><section class="card center"><p class="big">${title}</p><p class="muted">${body}</p></section></main></div></body></html>`,
+  { status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
+
+/** NTAG213 の UID ミラーで来る /t/<UID 14 桁>。URL だけのタグは転送、それ以外はタグのページへ */
+async function uidEntry(request, env, url) {
+  const raw = decodeURIComponent(url.pathname.slice(3)).replace(/\/$/, '');
+  const k = raw.toLowerCase();
+  if (k === TAG_PLACEHOLDER) return plainPage('タグの設定が終わっていません', 'このタグは UID ミラーがまだ有効になっていません。お店のスタッフに伝えてください。');
+  if (!isUid(k)) return plainPage('このキーホルダーは読み取れません', 'もう一度タッチしてください。', 404);
+  const kc = await findKeychain(env, k);
+  if (kc && kc.kind === 'url' && kc.link_url) {
+    await countTap(env, kc.keychain_id);
+    return new Response(null, { status: 302, headers: { Location: kc.link_url, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
+  }
+  return new Response(null, { status: 302, headers: { Location: url.origin + '/?k=' + k, 'Cache-Control': 'no-store' } });
+}
+
 /** URL だけのタグ（setup なし）はそのまま転送。それ以外はページを返す */
 async function tagPage(request, env, url) {
-  const k = url.searchParams.get('k');
+  const k = (url.searchParams.get('k') || '').toLowerCase();
   if (k && !url.searchParams.has('setup')) {
     const kc = await findKeychain(env, k);
     if (kc && kc.kind === 'url' && kc.link_url) {

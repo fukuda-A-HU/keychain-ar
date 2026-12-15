@@ -3,7 +3,7 @@
 NFC（NTAG213）付きのプリントキーホルダーにスマホをタッチすると、持ち主のプロフィール（画像・名前・ひとこと・SNS）が開き、
 持ち主が「ARを見せる」をオンにしている間だけ、キーホルダーの絵（表・裏）の上に VRoid Hub のキャラが出る Web アプリです。
 
-- **番号**：管理画面で発行する（注文とはつながない）。タグに `/?k=<番号のID>` を書いてロック、台紙に QR（`/?k=…&setup=1`）
+- **タグ**：事前の発行はいらない。全タグに同じ URL `https://keyholder-ar.a-kun-xr.com/t/00000000000000` を書き、NTAG213 の UID ミラーで読み取りのたびに 0 の部分へチップの UID（16進14桁）が入る。サーバーは知らない UID を、最初にタッチした人が登録をはじめたときに作る（通し番号 K-0001…）。注文とはつながない
 - **はじめてのタッチ**：コードはいらない。最初にタッチした人が持ち主になり、「はじめて登録する」「アカウントを持っている」「URLだけつなぐ」から選ぶ。間違った人が登録したら、管理画面の「持ち主を外す」で未登録に戻す（URL は同じまま、次のタッチがはじめての画面になる。アカウントとほかのキーホルダーは残る）
 - **アカウント**：メール＋パスワード、毎回メールの 6 桁コード。1 つのアカウントに複数のキーホルダー（それぞれ別のプロフィール）
 - **最初の設定**：プロフィール → キーホルダーの表を撮る → 裏を撮る（スキップ可）→ VRoid Hub 連携とキャラ選び（スキップ可）
@@ -14,11 +14,12 @@ NFC（NTAG213）付きのプリントキーホルダーにスマホをタッチ�
 
 | ページ | 内容 |
 | --- | --- |
+| `/t/<UID>` | タグから来る入口。URL だけのタグは転送、ほかは `/?k=<uid小文字>` へ。全部 0 は「タグの設定が終わっていません」 |
 | `/?k=…` | タッチで開くページ（登録・ログイン・持ち主の画面・他の人の画面）。URL だけのタグはここで転送 |
-| `/?k=…&setup=1` | 台紙の QR。転送せずに開く（URL の変更・持ち主のログイン）。タッチ数に数えない |
+| `/?k=…&setup=1` | 転送せずに開く（AR から戻るとき・持ち主のログイン）。タッチ数に数えない |
 | `/` | 自分のキーホルダーの一覧（ログイン中） |
 | `/ar.html?k=…` | WebAR（MindAR の画像認識）。マーカーは持ち主が撮った表・裏 |
-| `/admin` | 管理画面（Cloudflare Access）。表、番号の発行と印刷用の一覧、未登録の一覧、持ち主を外す |
+| `/admin` | 管理画面（Cloudflare Access）。表（番号・UID）、タグに書く URL、デモを 1 つ作る、持ち主を外す |
 | `/admin/gmail` | 確認コードを送る Gmail をつなぐ（Cloudflare Access） |
 
 ## しくみ
@@ -26,6 +27,7 @@ NFC（NTAG213）付きのプリントキーホルダーにスマホをタッチ�
 ```
 スマホ ── keyholder-ar.a-kun-xr.com（Cloudflare Worker 1つ）
           ├ site/（静的ファイル）
+          ├ GET  /t/<UID>        タグの入口（UID ミラー）
           ├ GET  /?k=…           URL だけのタグは 302、ほかはページ
           ├ POST /api            登録・ログイン・プロフィール・AR の時間
           ├ GET  /api/image      プロフィール画像（誰でも）・目印の画像（持ち主か AR 公開中だけ）
@@ -47,7 +49,7 @@ NFC（NTAG213）付きのプリントキーホルダーにスマホをタッチ�
 npm ci --ignore-scripts
 npx wrangler d1 migrations apply keychain-ar --local
 node scripts/mock-hub.mjs &   # VRoid Hub のふり（http://localhost:8788）
-npm run dev                   # http://localhost:8787/admin で番号を発行 → /?k=…
+npm run dev                   # http://localhost:8787/t/04A1B2C3D4E5F6 などでタッチのかわり
 node scripts/test-api.mjs     # API の一通りの試験
 ```
 
@@ -61,4 +63,12 @@ node scripts/test-api.mjs     # API の一通りの試験
 3. Google Cloud で OAuth クライアント（ウェブ アプリ）を作り、承認済みリダイレクト URI に `https://keyholder-ar.a-kun-xr.com/admin/gmail/callback`。Gmail API を有効にする
 4. Cloudflare Access のアプリ（`keyholder-ar.a-kun-xr.com/admin*`）。チーム名と AUD は `wrangler.jsonc`
 5. VRoid Hub のアプリ設定のコールバック URL：`https://keyholder-ar.a-kun-xr.com/oauth/callback`
-6. `npm run deploy` → `/admin/gmail` で Gmail をつなぐ → `/admin` で番号を発行
+6. `npm run deploy` → `/admin/gmail` で Gmail をつなぐ
+
+## NFC タグに書く（NXP TagWriter・Android / iPhone）
+
+1. 「Write tags」→「New dataset」→「Link」（URL）を選び、`https://keyholder-ar.a-kun-xr.com/t/00000000000000` を入れる（0 は 14 個）
+2. 書き込みの設定（Configure / Advanced）で「Enable UID mirror」をオンにし、ミラーの位置を URL 末尾の 0 の先頭に合わせる（TagWriter は URL に 0 を 14 個置けば自動で選ぶことが多い）。カウンタのミラーはオフ
+3. タグに書く → スマホでタッチして、URL の 0 がタグごとの英数字に変わり、はじめての画面が出るのを確かめる
+4. 問題なければ書き込み保護（Lock / Password protect）をかける。**ロックするとやり直せない**ので、試してからにする
+5. 0 のまま開く（「タグの設定が終わっていません」）なら、UID ミラーがオンになっていない
