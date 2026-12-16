@@ -18,6 +18,14 @@ const mimeBody = (text) => (b64(text).match(/.{1,76}/g) || []).join('\r\n');
 
 export const mailAccount = (env) => getSetting(env, 'gmail_email');
 
+// 差出人のアドレス。MAIL_FROM があればそれ、なければつないだアカウント。
+// MAIL_FROM は、つないだ Gmail の「他のメールアドレスを追加」で確認済みのアドレスにする
+// （確認していないアドレスだと、Gmail が差出人をつないだアカウントに書き換える）
+export async function fromAddress(env) {
+  const alias = (env.MAIL_FROM || '').trim();
+  return alias || mailAccount(env);
+}
+
 async function accessToken(env) {
   if (cachedToken && cachedToken.exp > Date.now() + 60000) return cachedToken.token;
   const refresh = await getSetting(env, 'gmail_refresh_token');
@@ -37,8 +45,8 @@ async function accessToken(env) {
 }
 
 export async function sendMail(env, to, subject, body) {
-  const from = await mailAccount(env);
-  if (!from) throw new Error('Gmail がつながっていません');
+  if (!await mailAccount(env)) throw new Error('Gmail がつながっていません');
+  const from = await fromAddress(env);
   const raw = [
     'From: ' + mimeWord(FROM_NAME) + ' <' + from + '>',
     'To: ' + to,
@@ -127,7 +135,7 @@ export async function gmailPage(request, env, url) {
     await setSetting(env, 'gmail_refresh_token', d.refresh_token);
     await setSetting(env, 'gmail_email', email);
     cachedToken = null;
-    return page(`<p class="big">Gmail をつなぎました</p><p class="muted">確認コードは <b>${escapeHtml(email)}</b> から送ります。</p>`);
+    return page(`<p class="big">Gmail をつなぎました</p><p class="muted">確認コードは <b>${escapeHtml(await fromAddress(env))}</b> から送ります。</p>`);
   }
 
   if (request.method === 'POST') {
@@ -157,8 +165,10 @@ export async function gmailPage(request, env, url) {
   }
 
   const me = await mailAccount(env);
+  const from = me ? await fromAddress(env) : '';
+  const via = me && from !== me ? '（つないだアカウントは ' + escapeHtml(me) + '）' : '';
   return page(`<p class="big">メールの送信元</p>
-<p class="muted">${me ? 'いまは <b>' + escapeHtml(me) + '</b> から確認コードを送っています。' : 'まだ Gmail がつながっていません。つなぐまで、新規登録とログインのコードが送れません。'}</p>
+<p class="muted">${me ? 'いまは <b>' + escapeHtml(from) + '</b> から確認コードを送っています' + via + '。' : 'まだ Gmail がつながっていません。つなぐまで、新規登録とログインのコードが送れません。'}</p>
 <form method="post" style="display:flex;flex-direction:column;gap:8px;margin-top:12px">
 <button class="btn btn-primary" name="op" value="connect">${me ? 'Gmail をつなぎ直す' : 'Gmail をつなぐ'}</button>
 ${me ? '<button class="btn btn-ghost" name="op" value="test">見本を自分に送る</button>' : ''}</form>`);

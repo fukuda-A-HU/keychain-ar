@@ -26,7 +26,10 @@
     "APP_URL": "https://print-keyholder.a-kun-xr.com/",
     // Cloudflare Access（管理画面）。チーム名（xxx.cloudflareaccess.com の xxx）とアプリの AUD
     "ACCESS_TEAM": "a-kun",
-    "ACCESS_AUD": "ac9a6ecb31df24855ce05de9e44c047b348899b4605962362b394abee29631e3"
+    "ACCESS_AUD": "ac9a6ecb31df24855ce05de9e44c047b348899b4605962362b394abee29631e3",
+    // 確認コードのメールの差出人。/admin/gmail でつないだ Gmail に「他のメールアドレス」として確認済みのもの
+    // （空にすると、つないだアカウントのアドレスから送る）
+    "MAIL_FROM": "a-kun@vsnap.jp"
   },
   "routes": [
     { "pattern": "print-keyholder.a-kun-xr.com", "custom_domain": true }

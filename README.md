@@ -39,6 +39,7 @@ NFC（NTAG213）付きのプリントキーホルダーにスマホをタッチ�
 
 - ログインは Cookie（`pk_sid` は HttpOnly、D1 にはハッシュだけ保存）。パスワードは PBKDF2-SHA256（回数は `PW_ITERATIONS`、既定 100000）
 - 確認コードのメールは Gmail API で送る（送信元は `/admin/gmail` でつなぐ。トークンは D1 の settings）
+- 差出人は `wrangler.jsonc` の `MAIL_FROM`（いまは a-kun@vsnap.jp）。つないだ Gmail の設定「アカウント → 他のメールアドレスを追加」で確認済みのアドレスにする。空にすると、つないだアカウントから送る
 - 3D 表示は three.js + [@pixiv/three-vrm](https://github.com/pixiv/three-vrm)、AR は [MindAR](https://github.com/hiukim/mind-ar-js)、QR は qrcode-generator（`npm run build` で `site/vendor/` に入れる。CDN は使わない）
 - AR のマーカー（.mind）は初回にスマホの中で作り、端末に保存して使い回す（撮り直すと作り直す）
 - 他の人のスマホでは VRoid Hub のマルチプレイ用ライセンスでモデルを取る（自分のスマホでは通常のライセンス）
