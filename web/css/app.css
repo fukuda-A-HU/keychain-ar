@@ -63,6 +63,13 @@ body.ar { background: #000; overflow: hidden; }
 .ar .bar { position: fixed; top: 0; left: 0; right: 0; z-index: 10; display: flex; justify-content: space-between; align-items: center; padding: 12px; }
 .ar .msg { position: fixed; bottom: 24px; left: 16px; right: 16px; z-index: 10; text-align: center; color: #fff;
   background: rgba(0,0,0,.55); border-radius: 14px; padding: 12px; font-size: 14px; }
+#start { position: fixed; z-index: 11; left: 50%; top: 50%; transform: translate(-50%, -50%); width: auto; padding: 16px 32px; }
+#xrCanvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+/* 8th Wall エンジンの表示（ライセンスで必要な表記） */
+.ar .credit { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; padding: 4px 8px calc(4px + env(safe-area-inset-bottom));
+  color: rgba(255,255,255,.75); font-size: 9px; line-height: 1.35; text-align: center; background: rgba(0,0,0,.35); }
+.ar .credit a { color: inherit; }
+.ar .credit:not([hidden]) ~ .msg { bottom: 64px; }
 
 .linkout { display: block; margin-top: 4px; font-size: 16px; word-break: break-all; }
 

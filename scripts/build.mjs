@@ -27,16 +27,22 @@ const vendor = [
   ['mind-ar/LICENSE', 'mind-ar/LICENSE'],
   ['qrcode-generator/dist/qrcode.mjs', 'qrcode/qrcode.mjs'],
   ['qrcode-generator/LICENSE', 'qrcode/LICENSE'],
+  // 8th Wall エンジン（配布されたファイルをそのまま置く。改変は禁止。顔の追跡は使わないので入れない）
+  ['@8thwall/engine-binary/dist/xr.js', '8thwall/xr.js'],
+  ['@8thwall/engine-binary/dist/xr-slam.js', '8thwall/xr-slam.js'],
+  ['@8thwall/engine-binary/dist/resources', '8thwall/resources'],
+  ['@8thwall/engine-binary/dist/LICENSE', '8thwall/LICENSE'],
+  ['@8thwall/engine-binary/dist/LICENSE', '8thwall/LICENSE.txt'], // ブラウザで開けるように
 ];
 for (const [from, to] of vendor) {
   const src = join(nm, from);
   if (!existsSync(src)) {
-    if (from.endsWith('LICENSE')) continue;
+    if (from.endsWith('LICENSE') && !from.startsWith('@8thwall/')) continue;
     throw new Error('見つかりません: ' + src + '（npm ci を先に実行してください）');
   }
   const dst = join(out, 'vendor', to);
   mkdirSync(dirname(dst), { recursive: true });
-  cpSync(src, dst);
+  cpSync(src, dst, { recursive: true });
 }
 
 console.log('site/ を作りました');
