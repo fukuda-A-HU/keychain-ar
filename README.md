@@ -65,6 +65,10 @@ node scripts/test-api.mjs     # API の一通りの試験
 5. VRoid Hub のアプリ設定のコールバック URL：`https://print-keyholder.a-kun-xr.com/oauth/callback`
 6. `npm run deploy` → `/admin/gmail` で Gmail をつなぐ
 
+## NFC タグに書く（管理画面から・Android の Chrome）
+
+UID ミラーが効かないタグでも使える方法。管理画面の「タグに書き込む」→「書き込みを始める」で、タグを 1 枚ずつ当てると、そのタグの UID 入りの URL（`/t/<UID>`）を書く（Web NFC）。書き終わると震えるので次のタグに替える。サーバー側の受け方は UID ミラーと同じ（最初にタッチした人が持ち主）。ロックはしないので、必要なら TagWriter などで別にかける
+
 ## NFC タグに書く（NXP TagWriter・Android / iPhone）
 
 1. 「Write tags」→「New dataset」→「Link」（URL）を選び、`https://print-keyholder.a-kun-xr.com/t/00000000000000` を入れる（0 は 14 個）

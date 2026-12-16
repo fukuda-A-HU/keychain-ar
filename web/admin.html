@@ -16,6 +16,7 @@
   </a>
   <div class="grow"></div>
   <button class="btn btn-ghost btn-small" id="demo">デモを1つ作る</button>
+  <a class="btn btn-ghost btn-small" href="#write">タグに書き込む</a>
   <button class="btn btn-ghost btn-small" id="openTag">タグのURL・マーカー</button>
   <a class="btn btn-ghost btn-small" href="admin/gmail">メールの送信元</a>
   <span class="muted small" id="who"></span>
@@ -43,6 +44,26 @@
     <div id="list"></div>
     <p class="muted small" id="listNote">持ち主を外す・キーホルダーを消す操作は、行を押した先の詳細画面でできます。</p>
   </section>
+
+  <!-- タグにまとめて書き込む（Android の Chrome・Web NFC） -->
+  <div id="writeView" class="hidden">
+    <div class="d-nav"><a href="#">‹ 一覧に戻る</a></div>
+    <section class="card wr">
+      <h2>タグにまとめて書き込む</h2>
+      <p class="muted small">タグごとに、そのタグの UID 入りの URL を書きます。UID ミラーは必要ありません。書いたタグは、お客さんが最初にタッチしたときに一覧に増えます。</p>
+      <p class="warn hidden" id="wrNoNfc">この画面からの書き込みは、Android の Chrome で開いたときだけ使えます。</p>
+      <div class="wr-status" id="wrStatus" role="status" aria-live="polite">「書き込みを始める」を押してください</div>
+      <div class="btns">
+        <button class="btn btn-primary" id="wrStart">書き込みを始める</button>
+        <button class="btn btn-ghost hidden" id="wrStop">止める</button>
+      </div>
+      <p class="muted small">始めたら、タグを1枚ずつスマホの背面に当てます。書き終わると震えるので、次のタグに替えてください。画面は開いたままにしておきます。</p>
+    </section>
+    <section class="card">
+      <div class="toolbar"><h2 class="wr-h">この画面で書いたタグ</h2><span class="muted small" id="wrCount"></span></div>
+      <div id="wrList"></div>
+    </section>
+  </div>
 
   <!-- 1件の詳細 -->
   <div id="detailView" class="hidden"></div>

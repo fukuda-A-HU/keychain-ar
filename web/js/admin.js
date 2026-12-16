@@ -339,15 +339,96 @@ function dangerBox(r, action, title, text, label) {
     el('div', { className: 'dz-row' }, input, btn));
 }
 
-// ───────── 画面の切り替え（#k=… が詳細、それ以外が一覧） ─────────
+// ───────── タグにまとめて書き込む（Web NFC。Android の Chrome だけ） ─────────
+// タグを読むと UID（serialNumber）がわかるので、そのタグ専用の URL（/t/<UID>）を書く。UID ミラーを使わない方法
+const nfc = { reader: null, abort: null, busy: false, written: [] };
+const hasNfc = () => 'NDEFReader' in window;
+/** "04:a1:b2:…" → "04A1B2…"（NTAG213 は 7 バイト = 16 進 14 桁） */
+const serialToUid = (s) => String(s || '').replace(/[^0-9a-f]/gi, '').toUpperCase();
+const tagUrlFor = (uid) => data.appUrl.replace(/\/?$/, '/') + 't/' + uid;
+function wrStatus(text, tone = '') { $('wrStatus').textContent = text; $('wrStatus').className = 'wr-status' + (tone ? ' wr-' + tone : ''); }
+function urlInMessage(message) {
+  const dec = new TextDecoder();
+  for (const r of (message && message.records) || []) {
+    if (r.recordType === 'url' || r.recordType === 'absolute-url') { try { return dec.decode(r.data); } catch (e) { /* 読めない */ } }
+  }
+  return '';
+}
+function renderWritten() {
+  $('wrCount').textContent = nfc.written.length ? `${nfc.written.length}枚` : '';
+  $('wrList').replaceChildren(nfc.written.length
+    ? el('ol', { className: 'wr-list', reversed: true }, nfc.written.slice().reverse().map((w) =>
+      el('li', {}, el('span', { className: 'uid', textContent: w.uid }), el('span', { className: 'muted small', textContent: hm(w.at) + (w.already ? '　前から書き込み済み' : '') }))))
+    : emptyRow('まだありません'));
+}
+async function startWriting() {
+  if (!hasNfc()) return;
+  stopWriting();
+  nfc.abort = new AbortController();
+  nfc.reader = new NDEFReader();
+  try {
+    await nfc.reader.scan({ signal: nfc.abort.signal });
+  } catch (e) {
+    stopWriting();
+    return wrStatus(e.name === 'NotAllowedError' ? 'NFC の使用が許可されませんでした。サイトの設定で NFC を許可してください。' : 'NFC を使えません。スマホの設定で NFC がオンか確かめてください。', 'ng');
+  }
+  $('wrStart').classList.add('hidden');
+  $('wrStop').classList.remove('hidden');
+  wrStatus('タグをスマホの背面に当ててください');
+  nfc.reader.onreadingerror = () => { if (!nfc.busy) wrStatus('タグを読めませんでした。もう一度ゆっくり当ててください。', 'ng'); };
+  nfc.reader.onreading = async (ev) => {
+    if (nfc.busy) return;
+    const uid = serialToUid(ev.serialNumber);
+    if (!/^[0-9A-F]{14}$/.test(uid) || /^0+$/.test(uid)) return wrStatus('このタグは使えません（NTAG213 ではないようです）。', 'ng');
+    const last = nfc.written[nfc.written.length - 1];
+    if (last && last.uid === uid && Date.now() - last.at < 5000) return; // 書いた直後の読み直しは無視
+    const url = tagUrlFor(uid);
+    if (urlInMessage(ev.message) === url) {
+      if (!nfc.written.some((w) => w.uid === uid)) { nfc.written.push({ uid, at: new Date(), already: true }); renderWritten(); }
+      return wrStatus(`${uid} は書き込み済みです。次のタグを当ててください。`, 'ok');
+    }
+    nfc.busy = true;
+    wrStatus('書き込み中です。タグを動かさないでください…');
+    try {
+      await nfc.reader.write({ records: [{ recordType: 'url', data: url }] }, { overwrite: true, signal: nfc.abort.signal });
+      nfc.written.push({ uid, at: new Date(), already: false });
+      renderWritten();
+      if (navigator.vibrate) navigator.vibrate(150);
+      wrStatus(`${uid} に書き込みました。次のタグを当ててください。`, 'ok');
+    } catch (e) {
+      if (e.name !== 'AbortError') wrStatus('書き込めませんでした。タグを当て直してください（ロック済みのタグには書けません）。', 'ng');
+    } finally {
+      nfc.busy = false;
+    }
+  };
+}
+function stopWriting() {
+  if (nfc.abort) nfc.abort.abort();
+  nfc.abort = null;
+  nfc.reader = null;
+  nfc.busy = false;
+  $('wrStart').classList.remove('hidden');
+  $('wrStop').classList.add('hidden');
+}
+$('wrStart').onclick = () => { startWriting(); };
+$('wrStop').onclick = () => { stopWriting(); wrStatus('止めました。'); };
+
+// ───────── 画面の切り替え（#k=… が詳細、#write が書き込み、それ以外が一覧） ─────────
 let lastHash = null;
 function route() {
   if (!data) return;
   const m = location.hash.match(/^#k=([a-z0-9]+)$/);
   const r = m && findRow(m[1]);
-  $('listView').classList.toggle('hidden', !!m);
+  const writing = location.hash === '#write';
+  $('listView').classList.toggle('hidden', !!m || writing);
   $('detailView').classList.toggle('hidden', !m);
-  if (m) {
+  $('writeView').classList.toggle('hidden', !writing);
+  if (!writing && nfc.reader) { stopWriting(); wrStatus('止めました。'); }
+  if (writing) {
+    $('wrNoNfc').classList.toggle('hidden', hasNfc());
+    $('wrStart').disabled = !hasNfc();
+    renderWritten();
+  } else if (m) {
     if (r) renderDetail(r);
     else $('detailView').replaceChildren(el('section', { className: 'card' }, el('p', { textContent: 'このキーホルダーは見つかりません。' }), el('a', { href: '#', textContent: '‹ 一覧に戻る' })));
   } else {
