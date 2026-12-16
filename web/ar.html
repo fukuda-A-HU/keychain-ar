@@ -9,7 +9,8 @@
 { "imports": {
   "three": "./vendor/three/three.module.js",
   "three/addons/": "./vendor/three/addons/",
-  "@pixiv/three-vrm": "./vendor/three-vrm/three-vrm.module.min.js"
+  "@pixiv/three-vrm": "./vendor/three-vrm/three-vrm.module.min.js",
+  "@pixiv/three-vrm-animation": "./vendor/three-vrm-animation/three-vrm-animation.module.min.js"
 } }
 </script>
 </head>
@@ -20,10 +21,11 @@
   <button class="pill hidden" id="reset" type="button">↺ リセット</button>
 </div>
 <div class="credit hidden" id="credit">
-  Powered by 8th Wall Engine. This product includes the XR Engine software developed by Niantic Spatial, Inc.
+  <div class="hidden" id="creditMotion">キャラクターアニメーション: ピクシブ株式会社 VRoidプロジェクト</div>
+  <div class="hidden" id="creditXr">Powered by 8th Wall Engine. This product includes the XR Engine software developed by Niantic Spatial, Inc.
   Copyright © 2026 Niantic Spatial, Inc. All rights reserved. Used under the
   <a href="vendor/8thwall/LICENSE.txt" target="_blank" rel="noopener">XR Engine License Agreement</a>,
-  which provides the software "as is" and disclaims all warranties (Section 4).
+  which provides the software "as is" and disclaims all warranties (Section 4).</div>
 </div>
 <button class="btn btn-primary hidden" id="start" type="button">ARをはじめる</button>
 <div class="tools hidden" id="tools">

@@ -12,6 +12,7 @@
   "dependencies": {
     "@8thwall/engine-binary": "1.0.0",
     "@pixiv/three-vrm": "3.6.1",
+    "@pixiv/three-vrm-animation": "3.6.1",
     "mind-ar": "1.2.5",
     "qrcode-generator": "2.0.4",
     "three": "0.160.1"

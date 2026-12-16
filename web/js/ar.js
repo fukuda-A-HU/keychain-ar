@@ -6,6 +6,7 @@ import { api } from './api.js';
 import { CONFIG } from './config.js';
 import { loadVrm, idle, modelHeight } from './vrm.js';
 import { makeCapture, saveBlob } from './ar-capture.js';
+import { loadMotions, MOTION_CREDIT } from './vrm-motion.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -20,7 +21,7 @@ const REC_MAX_SEC = 60;
 const XR_TIMEOUT = 20000;
 
 // キャラと揺れもの（髪・スカートなど）の準備。どちらのエンジンでも同じものを使う
-function makeStage(scene, vrm) {
+function makeStage(scene, vrm, motions) {
   scene.add(new THREE.HemisphereLight(0xffffff, 0x8877aa, 1.6));
   const sun = new THREE.DirectionalLight(0xffffff, 1.4);
   sun.position.set(0.5, 1, 2);
@@ -75,6 +76,7 @@ function makeStage(scene, vrm) {
 
   const clock = new THREE.Clock();
   let snap = true;
+  let fresh = true; // 置き直した直後（公式モーションをあいさつから始める）
   return {
     // 次のフレームでマーカーの位置へ一気に合わせる（見つけた直後・別の面に切り替わったとき）
     snapNext() { snap = true; },
@@ -91,7 +93,12 @@ function makeStage(scene, vrm) {
       root.visible = true;
       root.updateMatrixWorld(true);
       fitSprings();
-      idle(vrm, clock.elapsedTime);
+      if (motions) {
+        if (fresh) { motions.start(); fresh = false; } else motions.update(dt);
+        blink(vrm, clock.elapsedTime);
+      } else {
+        idle(vrm, clock.elapsedTime);
+      }
       if (snap) {
         // 見つけた直後は揺れものを今の姿勢から始める（前の位置から引っぱられないように）
         vrm.update(0);
@@ -101,19 +108,30 @@ function makeStage(scene, vrm) {
         vrm.update(dt);
       }
     },
-    hide() { root.visible = false; snap = true; },
+    hide() { root.visible = false; snap = true; fresh = true; },
   };
+}
+
+function blink(vrm, t) {
+  vrm.expressionManager?.setValue('blink', (t % 4) > 3.85 ? 1 : 0);
+}
+
+// 表記（エンジン・モーション）を画面の下に出す
+function showCredit(id) {
+  $(id).classList.remove('hidden');
+  showCredit('creditXr');
+  if (motions) showCredit('creditMotion');
 }
 
 const progress = (p) => msg('ARの準備中… ' + Math.round(p * 100) + '%（初回だけ時間がかかります）');
 
 // ---- MindAR（絵だけで追う） ----
-async function runMindAR({ images, markerKey, vrmP }) {
+async function runMindAR({ images, markerKey, vrmP, motionsP }) {
   const [{ MindARThree }, { markerUrl }] = await Promise.all([
     import('../vendor/mind-ar/mindar-image-three.prod.js'),
     import('./markers.js'),
   ]);
-  const [targetSrc, vrm] = await Promise.all([markerUrl(images, markerKey, progress), vrmP]);
+  const [targetSrc, vrm, motions] = await Promise.all([markerUrl(images, markerKey, progress), vrmP, motionsP]);
 
   const mindar = new MindARThree({
     container: $('arContainer'),
@@ -127,7 +145,8 @@ async function runMindAR({ images, markerKey, vrmP }) {
     missTolerance: 10,
   });
   const { renderer, scene, camera } = mindar;
-  const stage = makeStage(scene, vrm);
+  const stage = makeStage(scene, vrm, motions);
+  if (motions) showCredit('creditMotion');
   let target = null; // いま見えているアンカー
   images.forEach((_, i) => {
     const anchor = mindar.addAnchor(i);
@@ -159,6 +178,7 @@ async function runMindAR({ images, markerKey, vrmP }) {
       }
       ctx.drawImage(glCanvas, 0, 0, w, h);
     },
+    credits: () => [motions && MOTION_CREDIT],
   });
 
   const pose = { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3() };
@@ -214,13 +234,13 @@ function motionPermission() {
   });
 }
 
-async function run8thWall({ images, markerKey, vrmP }) {
+async function run8thWall({ images, markerKey, vrmP, motionsP }) {
   window.THREE = THREE; // 8th Wall の three.js 連携は window.THREE を使う
   const [XR8, { xrTargets, targetName }] = await Promise.all([loadXR8(), import('./xr-targets.js')]);
   if (XR8.XrDevice?.isDeviceBrowserCompatible && !XR8.XrDevice.isDeviceBrowserCompatible()) {
     throw new Error('この端末では8th Wallが使えません');
   }
-  const [imageTargetData, vrm] = await Promise.all([xrTargets(images, markerKey), vrmP]);
+  const [imageTargetData, vrm, motions] = await Promise.all([xrTargets(images, markerKey), vrmP, motionsP]);
   const names = imageTargetData.map((_, i) => targetName(i));
 
   const canvas = document.createElement('canvas');
@@ -238,7 +258,7 @@ async function run8thWall({ images, markerKey, vrmP }) {
   const capture = makeCapture({
     size: () => ({ w: canvas.width, h: canvas.height }),
     draw: (ctx, w, h) => ctx.drawImage(canvas, 0, 0, w, h),
-    credits: () => [XR_CREDIT],
+    credits: () => [motions && MOTION_CREDIT, XR_CREDIT],
   });
 
   // 絵で置いた位置。絵が見えなくなっても、まわりの空間を手がかりにその場に残す
@@ -262,7 +282,7 @@ async function run8thWall({ images, markerKey, vrmP }) {
       name: 'print-keyholder',
       onStart: () => {
         const { scene, camera } = XR8.Threejs.xrScene();
-        stage = makeStage(scene, vrm);
+        stage = makeStage(scene, vrm, motions);
         // 最初のカメラの位置（高さ y は 0 より上にする決まり）
         camera.position.set(0, 2, 2);
         XR8.XrController.updateCameraProjectionMatrix({ origin: camera.position, facing: camera.quaternion });
@@ -298,8 +318,8 @@ async function run8thWall({ images, markerKey, vrmP }) {
       XR8.run({ canvas });
     }, reject);
   });
-  $('credit').classList.remove('hidden');
-  document.body.classList.add('credit-on');
+  showCredit('creditXr');
+  if (motions) showCredit('creditMotion');
   setupUi({
     // キャラを消して、もう一度絵から置き直す（空間の基準も今のカメラの位置で取り直す）
     reset: () => {
@@ -393,7 +413,9 @@ async function main() {
   if (!images.length) throw new Error('ARの目印がまだ登録されていません');
   const vrmP = api.modelUrl(k).then((url) => loadVrm(url));
   vrmP.catch(() => {}); // 失敗はそれぞれのエンジンの中で受け取る
-  const ctx = { images, markerKey, vrmP };
+  // 公式モーションは読めなければ待機の動きのまま（null）
+  const motionsP = vrmP.then((vrm) => loadMotions(vrm), () => null);
+  const ctx = { images, markerKey, vrmP, motionsP };
 
   if (forced === 'mindar') return runMindAR(ctx);
   if (forced === '8thwall') return run8thWall(ctx);

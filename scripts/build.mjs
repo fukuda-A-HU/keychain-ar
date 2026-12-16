@@ -20,6 +20,8 @@ const vendor = [
   ['three/LICENSE', 'three/LICENSE'],
   ['@pixiv/three-vrm/lib/three-vrm.module.min.js', 'three-vrm/three-vrm.module.min.js'],
   ['@pixiv/three-vrm/LICENSE', 'three-vrm/LICENSE'],
+  ['@pixiv/three-vrm-animation/lib/three-vrm-animation.module.min.js', 'three-vrm-animation/three-vrm-animation.module.min.js'],
+  ['@pixiv/three-vrm-animation/LICENSE', 'three-vrm-animation/LICENSE'],
   ['mind-ar/dist/mindar-image-three.prod.js', 'mind-ar/mindar-image-three.prod.js'],
   ['mind-ar/dist/mindar-image.prod.js', 'mind-ar/mindar-image.prod.js'],
   ['mind-ar/dist/controller-mGt1s8dJ.js', 'mind-ar/controller-mGt1s8dJ.js'],
