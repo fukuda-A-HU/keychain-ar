@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { api } from './api.js';
 import { CONFIG } from './config.js';
 import { loadVrm, idle, modelHeight } from './vrm.js';
+import { makeCapture, saveBlob } from './ar-capture.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -14,6 +15,8 @@ const msg = (t) => { $('msg').textContent = t; $('msg').classList.toggle('hidden
 $('back').href = '/?k=' + encodeURIComponent(k) + '&setup=1';
 
 const XR_SRC = './vendor/8thwall/xr.js';
+const XR_CREDIT = 'Powered by 8th Wall Engine · © 2026 Niantic Spatial, Inc. · XR Engine License Agreement (provided "as is", no warranty)';
+const REC_MAX_SEC = 60;
 const XR_TIMEOUT = 20000;
 
 // キャラと揺れもの（髪・スカートなど）の準備。どちらのエンジンでも同じものを使う
@@ -141,6 +144,23 @@ async function runMindAR({ images, markerKey, vrmP }) {
   await mindar.start();
   msg('キーホルダーの絵をカメラに映してください');
 
+  // 写真・録画：カメラの映像（video）と、キャラを描いた canvas を重ねる
+  const glCanvas = renderer.domElement;
+  const video = $('arContainer').querySelector('video');
+  const capture = makeCapture({
+    size: () => ({ w: glCanvas.width, h: glCanvas.height }),
+    draw: (ctx, w, h) => {
+      const box = $('arContainer');
+      const sx = w / (box.clientWidth || w), sy = h / (box.clientHeight || h);
+      if (video && video.videoWidth) {
+        const st = video.style;
+        const vw = parseFloat(st.width) || box.clientWidth, vh = parseFloat(st.height) || box.clientHeight;
+        ctx.drawImage(video, (parseFloat(st.left) || 0) * sx, (parseFloat(st.top) || 0) * sy, vw * sx, vh * sy);
+      }
+      ctx.drawImage(glCanvas, 0, 0, w, h);
+    },
+  });
+
   const pose = { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3() };
   renderer.setAnimationLoop(() => {
     if (target) {
@@ -150,6 +170,12 @@ async function runMindAR({ images, markerKey, vrmP }) {
       stage.step(null);
     }
     renderer.render(scene, camera);
+    capture.frame();
+  });
+  setupUi({
+    // MindAR は絵が見えている間だけ出すので、置き直す（揺れものも今の姿勢から始め直す）
+    reset: () => stage.snapNext(),
+    capture,
   });
   addEventListener('pagehide', () => { renderer.setAnimationLoop(null); mindar.stop(); });
 }
@@ -174,11 +200,11 @@ function motionPermission() {
   const DM = window.DeviceMotionEvent, DO = window.DeviceOrientationEvent;
   if (!DM || typeof DM.requestPermission !== 'function') return Promise.resolve();
   const btn = $('start');
-  btn.hidden = false;
+  btn.classList.remove('hidden');
   msg('');
   return new Promise((resolve, reject) => {
     btn.addEventListener('click', () => {
-      btn.hidden = true;
+      btn.classList.add('hidden');
       // タップの中で直接たずねる（あとからだと iPhone が許可の画面を出さない）
       Promise.all([DM.requestPermission(), DO?.requestPermission?.() ?? 'granted']).then((r) => {
         if (r.every((x) => x === 'granted')) resolve();
@@ -209,6 +235,12 @@ async function run8thWall({ images, markerKey, vrmP }) {
   addEventListener('resize', fit);
   canvas.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
 
+  const capture = makeCapture({
+    size: () => ({ w: canvas.width, h: canvas.height }),
+    draw: (ctx, w, h) => ctx.drawImage(canvas, 0, 0, w, h),
+    credits: () => [XR_CREDIT],
+  });
+
   // 絵で置いた位置。絵が見えなくなっても、まわりの空間を手がかりにその場に残す
   const pose = { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3() };
   let placed = false;
@@ -238,6 +270,8 @@ async function run8thWall({ images, markerKey, vrmP }) {
         resolve();
       },
       onUpdate: () => { if (stage) stage.step(placed ? pose : null); },
+      // three.js が描いた直後（同じフレームのうち）に写す
+      onRender: () => capture.frame(),
       onCameraStatusChange: ({ status }) => {
         if (status === 'requesting') msg('カメラを起動しています…');
         if (status === 'failed') {
@@ -264,8 +298,88 @@ async function run8thWall({ images, markerKey, vrmP }) {
       XR8.run({ canvas });
     }, reject);
   });
-  $('credit').hidden = false;
+  $('credit').classList.remove('hidden');
+  document.body.classList.add('credit-on');
+  setupUi({
+    // キャラを消して、もう一度絵から置き直す（空間の基準も今のカメラの位置で取り直す）
+    reset: () => {
+      placed = false;
+      current = null;
+      stage.hide();
+      XR8.XrController.recenter();
+      msg('キーホルダーの絵をカメラに映してください');
+    },
+    capture,
+  });
   addEventListener('pagehide', () => XR8.stop());
+}
+
+// リセット・写真・録画のボタン（AR が始まってから出す）
+function setupUi({ reset, capture, credits }) {
+  const tools = $('tools'), recBtn = $('rec'), recTime = $('recTime');
+  $('reset').classList.remove('hidden');
+  tools.classList.remove('hidden');
+  if (!capture.canRecord()) recBtn.classList.add('hidden');
+  $('reset').addEventListener('click', () => { if (!capture.recording()) reset(); });
+
+  let shown = null; // いま確認画面に出している { blob, url }
+  const stamp = () => {
+    const d = new Date(), p = (n) => String(n).padStart(2, '0');
+    return 'keyholder-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
+  };
+  function showPreview(blob) {
+    if (!blob) { msg('うまく撮れませんでした。もう一度お試しください'); return; }
+    const url = URL.createObjectURL(blob);
+    shown = { blob, url, name: stamp() };
+    const box = $('pvBox');
+    box.textContent = '';
+    if (blob.type.startsWith('video/')) {
+      const v = document.createElement('video');
+      Object.assign(v, { src: url, controls: true, loop: true, muted: true, playsInline: true, autoplay: true });
+      box.appendChild(v);
+    } else {
+      const img = document.createElement('img');
+      img.src = url;
+      img.alt = '撮った写真';
+      box.appendChild(img);
+    }
+    $('preview').classList.remove('hidden');
+  }
+  $('pvClose').addEventListener('click', () => {
+    $('preview').classList.add('hidden');
+    $('pvBox').textContent = '';
+    if (shown) URL.revokeObjectURL(shown.url);
+    shown = null;
+  });
+  $('pvSave').addEventListener('click', () => { if (shown) saveBlob(shown.blob, shown.name); });
+
+  $('shot').addEventListener('click', async () => {
+    if (capture.recording()) return;
+    showPreview(await capture.photo());
+  });
+
+  let timer = null;
+  async function stopRec() {
+    clearInterval(timer);
+    recBtn.classList.remove('on');
+    recBtn.setAttribute('aria-label', '録画する');
+    recTime.classList.add('hidden');
+    showPreview(await capture.stopRec());
+  }
+  recBtn.addEventListener('click', () => {
+    if (capture.recording()) return stopRec();
+    try { capture.startRec(); } catch (e) { console.error(e); msg('この端末では録画できません'); return; }
+    recBtn.classList.add('on');
+    recBtn.setAttribute('aria-label', '録画を止める');
+    const t0 = Date.now();
+    recTime.textContent = '0:00';
+    recTime.classList.remove('hidden');
+    timer = setInterval(() => {
+      const sec = Math.floor((Date.now() - t0) / 1000);
+      recTime.textContent = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+      if (sec >= REC_MAX_SEC) stopRec();
+    }, 250);
+  });
 }
 
 function stop8thWall() {

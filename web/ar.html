@@ -17,14 +17,27 @@
 <div id="arContainer"></div>
 <div class="bar">
   <a class="pill" id="back" href="./">← もどる</a>
+  <button class="pill hidden" id="reset" type="button">↺ リセット</button>
 </div>
-<div class="credit" id="credit" hidden>
+<div class="credit hidden" id="credit">
   Powered by 8th Wall Engine. This product includes the XR Engine software developed by Niantic Spatial, Inc.
   Copyright © 2026 Niantic Spatial, Inc. All rights reserved. Used under the
   <a href="vendor/8thwall/LICENSE.txt" target="_blank" rel="noopener">XR Engine License Agreement</a>,
   which provides the software "as is" and disclaims all warranties (Section 4).
 </div>
-<button class="btn btn-primary start" id="start" hidden>ARをはじめる</button>
+<button class="btn btn-primary hidden" id="start" type="button">ARをはじめる</button>
+<div class="tools hidden" id="tools">
+  <button class="shot" id="shot" type="button" aria-label="写真を撮る"></button>
+  <button class="rec" id="rec" type="button" aria-label="録画する"><span></span></button>
+  <span class="rectime hidden" id="recTime">0:00</span>
+</div>
+<div class="preview hidden" id="preview">
+  <div class="pvbox" id="pvBox"></div>
+  <div class="pvbar">
+    <button class="btn btn-ghost" id="pvClose" type="button">閉じる</button>
+    <button class="btn btn-primary" id="pvSave" type="button">保存する</button>
+  </div>
+</div>
 <div class="msg" id="msg">準備しています…</div>
 <script type="module" src="js/ar.js"></script>
 </body>
