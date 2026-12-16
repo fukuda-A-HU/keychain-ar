@@ -209,6 +209,11 @@ async function oauthCallback(request, env, url) {
   }
   const u = (hubAccount.data && hubAccount.data.user_detail && hubAccount.data.user_detail.user) || {};
   if (!u.id) return messagePage(back, 'VRoid Hub のアカウントが読めませんでした');
+  // 連携し直すときは、キャラを選んだときと同じ VRoid Hub アカウントに限る
+  const prev = await env.DB.prepare('SELECT vroid_user_id FROM accounts WHERE account_id = ?').bind(me.account_id).first();
+  if (prev && prev.vroid_user_id && prev.vroid_user_id !== String(u.id)) {
+    return messagePage(back, '前と同じ VRoid Hub アカウントで連携してください');
+  }
   await env.DB.prepare('UPDATE accounts SET vroid_user_id = ?, vroid_name = ?, updated_at = ? WHERE account_id = ?')
     .bind(String(u.id), u.name || '', Date.now(), me.account_id).run();
   await saveTokens(env, me.account_id, tok);

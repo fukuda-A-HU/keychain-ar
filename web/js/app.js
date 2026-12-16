@@ -687,6 +687,7 @@ function ownerScreen(kc, count) {
         ${kc.character ? `<div class="row"><img class="thumb" src="${h(kc.character.thumb)}" alt=""><div class="grow"><div class="muted small">ARで出すキャラ</div><b>${h(kc.character.name)}</b></div></div>` : ''}
         <button class="btn btn-ghost" id="chara">${kc.character ? 'キャラを変える' : 'キャラを選ぶ'}</button>
         ${!kc.isDemo ? '<button class="btn btn-ghost" id="front">ARの目印（表）を撮り直す</button><button class="btn btn-ghost" id="back">ARの目印（裏）を撮り直す</button>' : ''}
+        ${kc.vroidLinked ? `<button class="btn btn-ghost" id="relink">VRoid Hubと連携し直す</button>` : ''}
         ${kc.vroidLinked ? `<button class="btn btn-ghost" id="unlink">VRoid Hubの連携を外す${kc.vroidName ? `（${h(kc.vroidName)}）` : ''}</button>` : ''}
       </div>
     </details>
@@ -717,6 +718,9 @@ function ownerScreen(kc, count) {
   on('#front', () => captureScreen(kc, 'front'));
   on('#back', () => captureScreen(kc, 'back'));
   on('#edit', () => profileScreen(kc));
+  on('#relink', (e) => busy(e.currentTarget, async () => {
+    location.href = await api.vroidLinkUrl(location.origin + tagHref());
+  }));
   on('#unlink', (e) => busy(e.currentTarget, async () => {
     if (!confirm('VRoid Hubの連携を外すと、すべてのキーホルダーでARが止まります。外しますか？')) return;
     await api.vroidUnlink();
