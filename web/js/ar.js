@@ -448,5 +448,6 @@ async function main() {
 
 main().catch((e) => {
   console.error(e);
+  $('start').classList.add('hidden'); // 表示できないときは「ARをはじめる」を出さない
   msg(e.code === 'forbidden' ? 'いまは持ち主がARをお休みしています' : (e.name === 'NotAllowedError' ? 'カメラの使用を許可してください' : e.message));
 });

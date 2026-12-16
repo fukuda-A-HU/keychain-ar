@@ -131,6 +131,8 @@ export async function modelDownloadUrl(env, accountId, characterId, own) {
   } catch (e) {
     // 古いスコープのトークンや、他の人の利用を許可していないモデルだと 403 になる
     if (!own && e.status === 403) {
+      // どの理由で断られたかを残す（wrangler tail で見る。トークンは出さない）
+      console.error('multiplay 403', JSON.stringify({ character: characterId, hubCode: e.hubCode || '', message: e.message }));
       throw new AppError('いまはこのキャラをARで表示できません。持ち主がVRoid Hubと連携し直すと表示できるようになります。', 'relink');
     }
     throw e;
