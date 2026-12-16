@@ -4,3 +4,6 @@ site/
 .clasprc.json
 .wrangler/
 .dev.vars
+
+# pixiv 公式モーションの元ファイルは置かない（規約）。変換後の web/motions/*.bin だけを入れる
+*.vrma
