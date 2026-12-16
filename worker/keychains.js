@@ -128,6 +128,20 @@ export async function resetKeychain(env, k) {
   ).bind(kc.is_demo ? 1 : 0, kc.is_demo ? 1 : 0, Date.now(), kc.keychain_id).run();
 }
 
+/**
+ * キーホルダーを消す（D1 の行と登録途中の受付、R2 の画像 thumb・front・back を消す。アカウントとその人のほかのキーホルダーは残る）。
+ * 同じタグをまたタッチすると、未登録としてまた作られる（番号はそのときの通し番号）
+ */
+export async function deleteKeychain(env, k) {
+  const kc = await findKeychain(env, k);
+  if (!kc) throw new AppError('見つかりません');
+  await env.IMAGES.delete(['thumb', 'front', 'back'].map((s) => `kc/${kc.keychain_id}/${s}`));
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM claims WHERE keychain_id = ?').bind(kc.keychain_id),
+    env.DB.prepare('DELETE FROM keychains WHERE keychain_id = ?').bind(kc.keychain_id),
+  ]);
+}
+
 // ───────────── タッチしたページ ─────────────
 
 /**

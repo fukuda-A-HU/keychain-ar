@@ -8,54 +8,63 @@
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/admin.css">
 </head>
-<body>
-<div class="app admin">
-  <header class="top no-print">
+<body class="admin-body">
+<header class="adm-top">
+  <a class="adm-title" href="#">
     <h1>管理画面</h1>
-    <span class="muted" id="who"></span>
-  </header>
-  <main>
-    <p class="err no-print" id="err"></p>
-    <p class="warn no-print hidden" id="mailWarn">確認コードのメールを送る Gmail がつながっていません。<a href="admin/gmail">メールの送信元</a>からつないでください。</p>
+    <span class="muted small">プリントキーホルダーAR</span>
+  </a>
+  <div class="grow"></div>
+  <button class="btn btn-ghost btn-small" id="demo">デモを1つ作る</button>
+  <button class="btn btn-ghost btn-small" id="openTag">タグのURL・マーカー</button>
+  <a class="btn btn-ghost btn-small" href="admin/gmail">メールの送信元</a>
+  <span class="muted small" id="who"></span>
+</header>
 
-    <section class="card no-print">
-      <div class="toolbar">
-        <div class="tagurl">
-          <span class="small muted">NFCタグに書くURL（全タグ共通・UIDミラーをオン）</span>
-          <code id="tagTemplate"></code>
-          <button class="btn btn-ghost btn-small" id="copyTemplate">コピー</button>
-        </div>
-        <div class="grow"></div>
-        <button class="btn btn-ghost btn-small" id="demo">デモを1つ作る</button>
-        <a class="btn btn-ghost btn-small" href="admin/gmail">メールの送信元</a>
-        <a class="btn btn-ghost btn-small" href="markers/demo-front.png" target="_blank">標準マーカー（表）</a>
-        <a class="btn btn-ghost btn-small" href="markers/demo-back.png" target="_blank">（裏）</a>
-      </div>
-      <p class="muted small">キーホルダーは事前に作りません。タグを最初にタッチした人が持ち主になり、そのときに一覧へ増えます。</p>
-    </section>
+<main class="adm">
+  <p class="err" id="err" role="alert"></p>
+  <p class="okmsg hidden" id="msg" role="status"></p>
+  <p class="warn hidden" id="mailWarn">確認コードのメールを送る Gmail がつながっていません。<a href="admin/gmail">メールの送信元</a>からつないでください。</p>
 
-    <section class="card no-print">
-      <div class="toolbar">
-        <div class="big">キーホルダー</div>
-        <span class="muted" id="counts"></span>
-        <div class="grow"></div>
-        <input id="q" class="input search" type="search" placeholder="番号・UID・メール・名前で探す">
-        <button class="btn btn-ghost btn-small" id="reload">更新</button>
+  <!-- 一覧（キーホルダーごと／持ち主ごと） -->
+  <section class="card" id="listView">
+    <div class="toolbar">
+      <div class="seg" role="tablist">
+        <button role="tab" id="tabKc" aria-selected="true">キーホルダーごと</button>
+        <button role="tab" id="tabOwner" aria-selected="false">持ち主ごと</button>
       </div>
-      <div class="tbl-wrap">
-        <table class="tbl" id="table">
-          <thead><tr><th>番号</th><th>種類</th><th>メール</th><th>名前・URL</th><th>VRoid連携</th><th>キャラ</th><th>AR</th><th>メール確認</th><th>タッチ</th><th></th></tr></thead>
-          <tbody></tbody>
-        </table>
-      </div>
-    </section>
+      <div class="chips" id="chips"></div>
+      <div class="grow"></div>
+      <span class="muted small" id="loadedAt"></span>
+      <button class="btn btn-ghost btn-small hidden" id="openAll">すべて開く</button>
+      <input id="q" class="input search" type="search" aria-label="探す" placeholder="番号・UID・メール・名前で探す">
+      <button class="btn btn-ghost btn-small" id="reload">更新</button>
+    </div>
+    <div id="list"></div>
+    <p class="muted small" id="listNote">持ち主を外す・キーホルダーを消す操作は、行を押した先の詳細画面でできます。</p>
+  </section>
 
-  </main>
-</div>
+  <!-- 1件の詳細 -->
+  <div id="detailView" class="hidden"></div>
+</main>
 
 <dialog id="qrDialog">
   <div class="qr big-qr" id="qrBig"></div>
   <p class="qr-caption"><a id="qrUrl" target="_blank" rel="noopener"></a></p>
+  <form method="dialog"><button class="btn btn-ghost">閉じる</button></form>
+</dialog>
+
+<dialog id="tagDialog" class="tag-dialog">
+  <h2>タグのURL・マーカー</h2>
+  <p class="muted small">NFCタグに書くURL（全タグ共通・UIDミラーをオン）</p>
+  <div class="qr tpl-qr" id="tplQr" role="img" aria-label="NFCタグに書くURLのQRコード"></div>
+  <div class="tagurl"><code id="tagTemplate"></code><button class="btn btn-ghost btn-small" id="copyTemplate">コピー</button></div>
+  <p class="muted small">キーホルダーは事前に作りません。タグを最初にタッチした人が持ち主になり、そのときに一覧へ増えます。</p>
+  <p class="muted small">デモ用の標準マーカー</p>
+  <div class="markers">
+    <a href="markers/demo-front.png" target="_blank" rel="noopener"><img src="markers/demo-front.png" alt="標準マーカー（表）"><span>表</span></a>
+    <a href="markers/demo-back.png" target="_blank" rel="noopener"><img src="markers/demo-back.png" alt="標準マーカー（裏）"><span>裏</span></a>
+  </div>
   <form method="dialog"><button class="btn btn-ghost">閉じる</button></form>
 </dialog>
 

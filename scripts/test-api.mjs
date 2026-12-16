@@ -214,8 +214,13 @@ assert.equal((await admin('issue', { count: 3 })).status, 'error'); // 番号の
 assert.equal((await admin('codes')).status, 'error');
 // 番号は通し番号
 assert.deepEqual(ov.rows.filter((x) => !x.isDemo).map((x) => x.number).sort(), ['K-0002', 'K-0003', 'K-0004']);
+const numOf = (id) => ov.rows.find((x) => x.keychainId === id).number;
+assert.ok(rowB.createdAt && rowB.accountId && rowB.frontUrl !== undefined);
+// 持ち主を外す：番号を入れないと動かない
+assert.equal((await admin('reset', { keychainId: C.keychainId })).status, 'error');
+assert.equal((await admin('reset', { keychainId: C.keychainId, confirm: 'K-9999' })).status, 'error');
 // 持ち主を外す：このキーホルダーだけ未登録に戻り、アカウントともう 1 個は残る
-ok(await admin('reset', { keychainId: C.keychainId }));
+ok(await admin('reset', { keychainId: C.keychainId, confirm: numOf(C.keychainId) }));
 const tc = ok(await api(anon, 'tag', { k: C.keychainId }));
 assert.equal(tc.state, 'unregistered');
 assert.equal(tc.profile, undefined); // 前の持ち主のプロフィールは返さない
@@ -227,7 +232,7 @@ const next = jar();
 const cn = ok(await api(next, 'claim', { k: C.keychainId }));
 ok(await api(next, 'claim_url', { claimToken: cn.claimToken, url: 'https://example.com/next' }));
 // URLだけのものも、外せばまた登録できる
-ok(await admin('reset', { keychainId: A.keychainId }));
+ok(await admin('reset', { keychainId: A.keychainId, confirm: numOf(A.keychainId).toLowerCase() }));
 assert.equal(ok(await api(anon, 'tag', { k: A.keychainId })).state, 'unregistered');
 // 外したタグに触ると、前の URL へは飛ばず、はじめての画面が出る（キャッシュもしない）
 r = await get('/?k=' + A.keychainId);
@@ -235,6 +240,19 @@ assert.equal(r.status, 200);
 assert.match(r.headers.get('cache-control') || '', /no-store/);
 r = await get('/t/' + A.uid);
 assert.equal(r.headers.get('location'), BASE + '/?k=' + A.keychainId);
+// キーホルダーを消す：行と画像が消え、アカウントともう 1 個は残る。同じタグをまたタッチすると持ち主待ちとしてまた増える
+assert.equal((await admin('delete', { keychainId: C.keychainId })).status, 'error');
+ok(await admin('delete', { keychainId: C.keychainId, confirm: numOf(C.keychainId) }));
+assert.equal(ok(await admin('overview')).rows.some((x) => x.keychainId === C.keychainId), false);
+assert.equal((await admin('delete', { keychainId: C.keychainId, confirm: numOf(C.keychainId) })).status, 'error');
+assert.equal(ok(await api(me3, 'mine')).keychains.length, 1);
+ok(await api(jar(), 'claim', { k: C.keychainId }));
+const again = ok(await admin('overview')).rows.find((x) => x.keychainId === C.keychainId);
+assert.equal(again.kind, '');
+assert.equal(again.name, '');
+// デモも消せる（標準マーカーの画像ごと）
+ok(await admin('delete', { keychainId: demo.keychainId, confirm: numOf(demo.keychainId) }));
+assert.equal((await fetch(BASE + '/admin/api/image?k=' + demo.keychainId + '&side=front')).status, 404);
 assert.equal((await fetch(BASE + '/admin/api', { method: 'POST', headers: { Origin: 'https://evil.example', 'Content-Type': 'application/json' }, body: '{"action":"overview"}' })).status, 403);
 assert.equal((await fetch(BASE + '/api', { method: 'POST', headers: { Origin: 'https://evil.example', 'Content-Type': 'application/json' }, body: '{"action":"tag"}' })).status, 403);
 
