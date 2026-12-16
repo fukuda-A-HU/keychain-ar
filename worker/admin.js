@@ -1,6 +1,6 @@
 // 管理画面の API（/admin/api）。入口で Cloudflare Access の確認を通った人だけがここに来る
 import { AppError, json, iso } from './lib.js';
-import { imageResponse, issueKeychains, resetKeychain, numberText, tagUrl, tagTemplateUrl, uidText, appUrl } from './keychains.js';
+import { imageResponse, issueKeychains, resetKeychain, deleteKeychain, findKeychain, numberText, tagUrl, tagTemplateUrl, uidText, appUrl } from './keychains.js';
 import { mailAccount } from './mail.js';
 
 export async function adminApi(request, env, url, email) {
@@ -29,7 +29,20 @@ const ACTIONS = {
   overview,
   demo,
   reset: reset_,
+  delete: delete_,
 };
+
+const adminImage = (k, side, v) => '/admin/api/image?k=' + k.keychain_id + '&side=' + side + '&v=' + v;
+const parseLinks = (s) => { try { const a = JSON.parse(s || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+
+/** 取り消せない操作の前に、画面で番号を入れてもらい、ここでも合っているか確かめる */
+async function confirmed(env, d) {
+  const kc = await findKeychain(env, String(d.keychainId || ''));
+  if (!kc) throw new AppError('見つかりません。一覧を更新してください。');
+  const want = numberText(kc.number, kc.is_demo);
+  if (String(d.confirm || '').trim().toUpperCase() !== want) throw new AppError(`確かめるための番号が違います（${want} と入れてください）。`);
+  return kc;
+}
 
 const kindText = (k) => ({ url: 'URLだけ', profile: 'プロフィール' }[k] || '未登録');
 
@@ -48,6 +61,7 @@ async function overview(d, { env, email }) {
     mailFrom: await mailAccount(env),
     rows: results.map((k) => ({
       keychainId: k.keychain_id,
+      accountId: k.account_id || '',
       number: numberText(k.number, k.is_demo),
       uid: uidText(k.keychain_id),
       isDemo: !!k.is_demo,
@@ -55,15 +69,19 @@ async function overview(d, { env, email }) {
       kindText: kindText(k.kind),
       email: k.email || '',
       name: k.name || '',
+      comment: k.comment || '',
+      links: parseLinks(k.links),
       linkUrl: k.link_url || '',
-      thumbUrl: k.has_thumb ? '/admin/api/image?k=' + k.keychain_id + '&side=thumb&v=' + k.updated_at : '',
-      vroid: k.kind === 'profile' ? (k.vroid_linked ? (k.vroid_name || '連携済み') : '') : null,
+      thumbUrl: k.has_thumb ? adminImage(k, 'thumb', k.updated_at) : '',
+      frontUrl: k.has_front ? adminImage(k, 'front', k.marker_ver) : '',
+      backUrl: k.has_back ? adminImage(k, 'back', k.marker_ver) : '',
+      vroid: k.account_id ? (k.vroid_linked ? (k.vroid_name || '連携済み') : '') : null,
       character: k.character_id ? { name: k.character_name, thumb: k.character_thumb } : null,
       hasFront: !!k.has_front,
       hasBack: !!k.has_back,
       arUntil: k.ar_until > now ? iso(k.ar_until) : '',
-      verified: k.kind === 'profile' ? !!k.verified_at : null,
-      taps: k.taps,
+      verified: k.account_id ? !!k.verified_at : null,
+      createdAt: iso(k.created_at),
       lastTapAt: iso(k.last_tap_at),
       registeredAt: iso(k.registered_at),
       tagUrl: tagUrl(env, k.keychain_id),
@@ -79,6 +97,14 @@ async function demo(d, { env, url }) {
 
 /** 持ち主を外す（このキーホルダーだけ発行したばかりの状態に戻す。アカウントは消さない） */
 async function reset_(d, { env }) {
-  await resetKeychain(env, String(d.keychainId || ''));
+  const kc = await confirmed(env, d);
+  await resetKeychain(env, kc.keychain_id);
+  return { status: 'ok' };
+}
+
+/** キーホルダーを消す（行と画像を消す。アカウントは消さない。同じタグをまたタッチすると新しい番号で増える） */
+async function delete_(d, { env }) {
+  const kc = await confirmed(env, d);
+  await deleteKeychain(env, kc.keychain_id);
   return { status: 'ok' };
 }
