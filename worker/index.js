@@ -59,11 +59,11 @@ const plainPage = (title, body, status = 200) => new Response(
   `<body><div class="app"><main><section class="card center"><p class="big">${title}</p><p class="muted">${body}</p></section></main></div></body></html>`,
   { status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
 
-/** NTAG213 の UID ミラーで来る /t/<UID 14 桁>。URL だけのタグは転送、それ以外はタグのページへ */
+/** タグに書いた /t/<UID 14 桁>。URL だけのタグは転送、それ以外はタグのページへ */
 async function uidEntry(request, env, url) {
   const raw = decodeURIComponent(url.pathname.slice(3)).replace(/\/$/, '');
   const k = raw.toLowerCase();
-  if (k === TAG_PLACEHOLDER) return plainPage('タグの設定が終わっていません', 'このタグは UID ミラーがまだ有効になっていません。お店のスタッフに伝えてください。');
+  if (k === TAG_PLACEHOLDER) return plainPage('このタグはまだ書き込まれていません', 'このタグには、まだURLが書き込まれていません。お店のスタッフに伝えてください。');
   if (!isUid(k)) return plainPage('このキーホルダーは読み取れません', 'もう一度タッチしてください。', 404);
   const kc = await findKeychain(env, k);
   if (kc && kc.kind === 'url' && kc.link_url) {

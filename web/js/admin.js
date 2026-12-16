@@ -75,8 +75,6 @@ async function load() {
     return setError(e);
   }
   $('who').textContent = data.email;
-  $('tagTemplate').textContent = data.tagTemplateUrl;
-  $('tplQr').innerHTML = qrSvg(data.tagTemplateUrl);
   $('mailWarn').classList.toggle('hidden', !!data.mailFrom);
   $('loadedAt').textContent = hm(new Date()) + 'に更新';
   route();
@@ -340,7 +338,7 @@ function dangerBox(r, action, title, text, label) {
 }
 
 // ───────── タグにまとめて書き込む（Web NFC。Android の Chrome だけ） ─────────
-// タグを読むと UID（serialNumber）がわかるので、そのタグ専用の URL（/t/<UID>）を書く。UID ミラーを使わない方法
+// タグを読むと UID（serialNumber）がわかるので、そのタグ専用の URL（/t/<UID>）を書く
 const nfc = { reader: null, abort: null, busy: false, written: [] };
 const hasNfc = () => 'NDEFReader' in window;
 /** "04:a1:b2:…" → "04A1B2…"（NTAG213 は 7 バイト = 16 進 14 桁） */
@@ -448,10 +446,7 @@ $('demo').onclick = () => busy($('demo'), async () => {
   showQr(r.made.tagUrl);
 });
 $('openTag').onclick = () => $('tagDialog').showModal();
-$('copyTemplate').onclick = async () => {
-  try { await navigator.clipboard.writeText($('tagTemplate').textContent); $('copyTemplate').textContent = 'コピーしました'; } catch (e) { setError(e); }
-  setTimeout(() => { $('copyTemplate').textContent = 'コピー'; }, 1500);
-};
+$('tagWriteLink').onclick = () => $('tagDialog').close();
 $('reload').onclick = () => busy($('reload'), load);
 $('q').oninput = () => data && renderList();
 load();

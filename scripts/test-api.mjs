@@ -40,16 +40,16 @@ const demo = ok(await admin('demo')).made;
 assert.match(demo.numberText, /^DEMO-/);
 assert.match(demo.tagUrl, /\?k=/);
 const anon = jar();
-assert.equal(ok(await admin('overview')).tagTemplateUrl, BASE.replace(/\/?$/, '/') + 't/00000000000000');
-// UID ミラーで来たタグ：小文字にそろえてタグのページへ
+assert.equal(ok(await admin('overview')).tagTemplateUrl, undefined);
+// タグに書いた /t/<UID>：小文字にそろえてタグのページへ
 let r = await get('/t/' + A.uid);
 assert.equal(r.status, 302);
 assert.equal(r.headers.get('location'), BASE + '/?k=' + A.keychainId);
 assert.match(r.headers.get('cache-control') || '', /no-store/);
-// ミラーが効いていない（全部 0）・形がおかしい
+// 前の共通 URL（全部 0）・形がおかしい
 r = await get('/t/00000000000000');
 assert.equal(r.status, 200);
-assert.match(await r.text(), /タグの設定が終わっていません/);
+assert.match(await r.text(), /このタグはまだ書き込まれていません/);
 assert.equal((await get('/t/xyz')).status, 404);
 assert.equal((await get('/t/04A1B2C3D4E5F')).status, 404);
 assert.equal((await get('/t/04A1B2C3D4E5FG')).status, 404);

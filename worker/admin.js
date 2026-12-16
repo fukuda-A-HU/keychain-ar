@@ -1,6 +1,6 @@
 // 管理画面の API（/admin/api）。入口で Cloudflare Access の確認を通った人だけがここに来る
 import { AppError, json, iso } from './lib.js';
-import { imageResponse, issueKeychains, resetKeychain, deleteKeychain, findKeychain, numberText, tagUrl, tagTemplateUrl, uidText, appUrl } from './keychains.js';
+import { imageResponse, issueKeychains, resetKeychain, deleteKeychain, findKeychain, numberText, tagUrl, uidText, appUrl } from './keychains.js';
 import { mailAccount } from './mail.js';
 
 export async function adminApi(request, env, url, email) {
@@ -57,7 +57,6 @@ async function overview(d, { env, email }) {
     status: 'ok',
     email,
     appUrl: appUrl(env),
-    tagTemplateUrl: tagTemplateUrl(env),
     mailFrom: await mailAccount(env),
     rows: results.map((k) => ({
       keychainId: k.keychain_id,
