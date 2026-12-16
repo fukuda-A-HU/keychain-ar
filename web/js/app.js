@@ -356,11 +356,67 @@ const afterStep = (kc) => (inSetup() ? nextSetupStep(kc) : ownerScreen(kc));
 
 // ───────────── プロフィール（A4） ─────────────
 
+/** URL や入力から SNS の ID を取り出す。空なら ''、決まった形でなければ null */
+function linkId(label, url, strict = false) {
+  const s = CONFIG.LINK_SITES[label];
+  if (!s) return null;
+  const v = String(url || '').trim();
+  if (!v) return '';
+  const m = v.match(s.re);
+  // strict：ID のあとに続きがある URL（BOOTH の商品ページなど）は ID にしない
+  if (m) return strict && !/^\/?(?:[?#].*)?$/.test(v.slice(m[0].length)) ? null : m[1];
+  if (/^https?:\/\//i.test(v) || v.includes('/')) return null;
+  return s.at ? v.replace(/^[@＠]/, '') : v;
+}
+
+/** SNS は ID を入れる欄（URL の決まった部分は表示だけ）、それ以外は URL の欄 */
+function linkField(label, value) {
+  const s = CONFIG.LINK_SITES[label];
+  if (!s) return `<input class="input lurl" type="url" inputmode="url" placeholder="https://" value="${h(value)}" aria-label="URL">`;
+  const pre = s.pre.replace(/^https:\/\//, '');
+  const post = s.post.replace(/\/$/, '');
+  return `<div class="lid-wrap">${pre ? `<span class="lfix">${h(pre)}</span>` : ''}<input class="lid" type="text" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="${h(s.ph)}" value="${h(value)}" aria-label="${h(label)}のID">${post ? `<span class="lfix">${h(post)}</span>` : ''}</div>`;
+}
+
 function linkRow(l = { label: 'X', url: '' }) {
+  const id = linkId(l.label, l.url, true);
+  // 決まった形でない URL が入っていたら、消えないよう「リンク」として URL のまま出す
+  const label = id === null && CONFIG.LINK_SITES[l.label] ? 'リンク' : l.label;
   return `<div class="link-row">
-    <select class="input lbl" aria-label="種類">${CONFIG.LINK_LABELS.map((x) => `<option${x === l.label ? ' selected' : ''}>${h(x)}</option>`).join('')}</select>
-    <input class="input lurl" type="url" inputmode="url" placeholder="https://" value="${h(l.url)}" aria-label="URL">
-    <button class="icon-btn del" type="button" aria-label="このリンクを消す">×</button></div>`;
+    <div class="link-top"><select class="input lbl" aria-label="種類">${CONFIG.LINK_LABELS.map((x) => `<option${x === label ? ' selected' : ''}>${h(x)}</option>`).join('')}</select>
+    <button class="icon-btn del" type="button" aria-label="このリンクを消す">×</button></div>
+    <div class="lfield">${linkField(label, id === null ? l.url : id)}</div></div>`;
+}
+
+/** 入力欄から URL を作る。SNS の欄に URL ごと貼られても ID を取り出す */
+function rowLink(r) {
+  const label = r.querySelector('.lbl').value;
+  const s = CONFIG.LINK_SITES[label];
+  if (!s) return { label, url: r.querySelector('.lurl').value.trim() };
+  const raw = r.querySelector('.lid').value.trim();
+  const id = linkId(label, raw);
+  if (id === null) return { label, url: raw, bad: true };
+  return { label, url: id ? s.pre + id + s.post : '' };
+}
+
+/** 種類を変えたら、入れてあった値を新しい種類の欄に移す */
+function bindLinkRows() {
+  $$('.link-row').forEach((r) => {
+    const sel = r.querySelector('.lbl');
+    if (sel.dataset.bound) return;
+    sel.dataset.bound = '1';
+    sel.dataset.prev = sel.value;
+    sel.onchange = () => {
+      const old = r.querySelector('.lid, .lurl');
+      const prev = CONFIG.LINK_SITES[sel.dataset.prev];
+      const next = CONFIG.LINK_SITES[sel.value];
+      let v = old ? old.value.trim() : '';
+      if (prev && !next && v) { const id = linkId(sel.dataset.prev, v); if (id) v = prev.pre + id + prev.post; }
+      if (next && v) { const id = linkId(sel.value, v); v = id === null ? '' : id; }
+      r.querySelector('.lfield').innerHTML = linkField(sel.value, v);
+      sel.dataset.prev = sel.value;
+    };
+  });
 }
 
 function profileScreen(kc, pendingThumb = null, draft = null) {
@@ -388,14 +444,14 @@ function profileScreen(kc, pendingThumb = null, draft = null) {
   const count = () => { $('#cnt').textContent = Array.from($('#comment').value).length + '/40'; };
   count();
   on('#comment', count, 'input');
-  const bindDel = () => $$('.del').forEach((b) => { b.onclick = () => { b.parentElement.remove(); toggleAdd(); }; });
+  const bindDel = () => $$('.del').forEach((b) => { b.onclick = () => { b.closest('.link-row').remove(); toggleAdd(); }; });
   const toggleAdd = () => { $('#add').classList.toggle('hidden', $$('.link-row').length >= 5); };
-  bindDel(); toggleAdd();
-  on('#add', () => { $('#links').insertAdjacentHTML('beforeend', linkRow({ label: 'X', url: '' })); bindDel(); toggleAdd(); });
+  bindDel(); toggleAdd(); bindLinkRows();
+  on('#add', () => { $('#links').insertAdjacentHTML('beforeend', linkRow({ label: 'X', url: '' })); bindDel(); toggleAdd(); bindLinkRows(); });
   const current = () => ({
     name: $('#name').value,
     comment: $('#comment').value,
-    links: $$('.link-row').map((r) => ({ label: r.querySelector('.lbl').value, url: r.querySelector('.lurl').value.trim() })),
+    links: $$('.link-row').map(rowLink),
   });
   on('#pick', async () => {
     const file = await pickPhoto({ camera: false });
@@ -409,7 +465,9 @@ function profileScreen(kc, pendingThumb = null, draft = null) {
   on('#cancel', () => ownerScreen(kc));
   on('#save', (e) => busy(e.currentTarget, async () => {
     const p = current();
-    p.links = p.links.filter((l) => l.url);
+    const bad = p.links.find((l) => l.bad);
+    if (bad) throw new Error(bad.label + 'のIDを読み取れませんでした。IDだけを入力してください。');
+    p.links = p.links.filter((l) => l.url).map(({ label, url }) => ({ label, url }));
     if (pendingThumb) await api.thumbSave(kc.keychainId, pendingThumb);
     const r = await api.profileSave(kc.keychainId, p);
     afterStep(r.keychain);
@@ -440,7 +498,6 @@ function captureScreen(kc, side) {
     <div class="muted small">ARの目印を登録 ${n}/2</div>
     <h1 class="title">キーホルダーの${name}を撮る</h1>
     <section class="card stack">
-      <div class="shot-guide"><div class="shot-frame">${name}</div></div>
       <p class="muted small">無地の机などに置いて、真上から撮ってください。キーホルダー全体が写るように。光が反射しないよう、照明の真下は避けてください。</p>
     </section>
     <button class="btn btn-primary" id="camera">カメラで撮る</button>
