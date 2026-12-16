@@ -42,7 +42,7 @@ export async function loadVrm(url, onProgress = () => {}) {
  * 腕を下ろす回転の向き（1 か -1）。VRM0 と VRM1 で正規化ボーンの向きが逆になることがあるので、
  * 実際に下ろしてみて、手が肩より上に行ったら逆向きにする
  */
-const flip = (vrm) => vrm.userData.armFlip || 1;
+const flip = (vrm) => vrm.scene.userData.armFlip || 1;
 
 /** T ポーズのままだと不自然なので腕を下ろす */
 function restPose(vrm) {
@@ -57,14 +57,14 @@ function restPose(vrm) {
     h.update();
     vrm.scene.updateMatrixWorld(true);
   };
-  vrm.userData.armFlip = vrm.meta?.metaVersion === '0' ? -1 : 1;
-  apply(vrm.userData.armFlip);
+  vrm.scene.userData.armFlip = vrm.meta?.metaVersion === '0' ? -1 : 1;
+  apply(vrm.scene.userData.armFlip);
   const hand = h.getRawBoneNode('leftHand') || h.getRawBoneNode('leftLowerArm');
   const shoulder = h.getRawBoneNode('leftUpperArm');
   if (hand && shoulder) {
     const hy = hand.getWorldPosition(new THREE.Vector3()).y;
     const sy = shoulder.getWorldPosition(new THREE.Vector3()).y;
-    if (hy > sy) { vrm.userData.armFlip *= -1; apply(vrm.userData.armFlip); }
+    if (hy > sy) { vrm.scene.userData.armFlip *= -1; apply(vrm.scene.userData.armFlip); }
   }
 }
 
