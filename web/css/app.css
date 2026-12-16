@@ -81,6 +81,16 @@ body.ar { background: #000; overflow: hidden; }
 .ar .msg { bottom: calc(108px + env(safe-area-inset-bottom)); }
 body.credit-on .tools { bottom: calc(52px + env(safe-area-inset-bottom)); }
 body.credit-on .msg { bottom: calc(140px + env(safe-area-inset-bottom)); }
+/* モーションの切り替え（横にスクロール） */
+.ar .motions { position: fixed; z-index: 10; left: 0; right: 0; bottom: calc(100px + env(safe-area-inset-bottom));
+  display: flex; gap: 8px; overflow-x: auto; padding: 4px 12px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.ar .motions::-webkit-scrollbar { display: none; }
+.ar .motions .chip { flex: none; padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,.6);
+  background: rgba(0,0,0,.45); color: #fff; font-size: 14px; white-space: nowrap; }
+.ar .motions .chip.on { background: #fff; color: #222; border-color: #fff; font-weight: 600; }
+body.credit-on .motions { bottom: calc(132px + env(safe-area-inset-bottom)); }
+body.motions-on .msg { bottom: calc(156px + env(safe-area-inset-bottom)); }
+body.motions-on.credit-on .msg { bottom: calc(188px + env(safe-area-inset-bottom)); }
 /* 撮った写真・動画の確認 */
 .ar .preview { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,.9); display: flex; flex-direction: column;
   padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); gap: 12px; }

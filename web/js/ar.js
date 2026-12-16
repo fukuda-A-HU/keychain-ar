@@ -119,8 +119,8 @@ function blink(vrm, t) {
 // 表記（エンジン・モーション）を画面の下に出す
 function showCredit(id) {
   $(id).classList.remove('hidden');
-  showCredit('creditXr');
-  if (motions) showCredit('creditMotion');
+  $('credit').classList.remove('hidden');
+  document.body.classList.add('credit-on');
 }
 
 const progress = (p) => msg('ARの準備中… ' + Math.round(p * 100) + '%（初回だけ時間がかかります）');
@@ -147,6 +147,7 @@ async function runMindAR({ images, markerKey, vrmP, motionsP }) {
   const { renderer, scene, camera } = mindar;
   const stage = makeStage(scene, vrm, motions);
   if (motions) showCredit('creditMotion');
+  setupMotionChips(motions);
   let target = null; // いま見えているアンカー
   images.forEach((_, i) => {
     const anchor = mindar.addAnchor(i);
@@ -320,6 +321,7 @@ async function run8thWall({ images, markerKey, vrmP, motionsP }) {
   });
   showCredit('creditXr');
   if (motions) showCredit('creditMotion');
+  setupMotionChips(motions);
   setupUi({
     // キャラを消して、もう一度絵から置き直す（空間の基準も今のカメラの位置で取り直す）
     reset: () => {
@@ -335,6 +337,20 @@ async function run8thWall({ images, markerKey, vrmP, motionsP }) {
 }
 
 // リセット・写真・録画のボタン（AR が始まってから出す）
+// モーションの切り替えボタン（モーションが読めたときだけ出す）
+function setupMotionChips(motions) {
+  if (!motions) return;
+  const box = $('motions');
+  box.classList.remove('hidden');
+  document.body.classList.add('motions-on');
+  box.addEventListener('click', (e) => {
+    const chip = e.target.closest('.chip');
+    if (!chip) return;
+    motions.choose(chip.dataset.m);
+    for (const c of box.querySelectorAll('.chip')) c.classList.toggle('on', c === chip);
+  });
+}
+
 function setupUi({ reset, capture, credits }) {
   const tools = $('tools'), recBtn = $('rec'), recTime = $('recTime');
   $('reset').classList.remove('hidden');

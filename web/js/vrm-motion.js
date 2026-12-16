@@ -64,6 +64,7 @@ export async function loadMotions(vrm) {
   });
   let cur = null;
   let idx = -1;
+  let mode = 'auto'; // 'auto' = 順番に再生、ほかはそのモーションをくり返す
   function play(name) {
     const next = actions.get(name);
     next.reset().play();
@@ -71,6 +72,7 @@ export async function loadMotions(vrm) {
     cur = next;
   }
   mixer.addEventListener('finished', () => {
+    if (mode !== 'auto') { play(mode); return; }
     idx = (idx + 1) % ORDER.length;
     play(ORDER[idx]);
   });
@@ -80,9 +82,16 @@ export async function loadMotions(vrm) {
       mixer.stopAllAction();
       cur = null;
       idx = -1;
-      play(FIRST);
+      play(mode === 'auto' ? FIRST : mode);
       mixer.update(0);
     },
+    // 切り替えボタンから呼ぶ
+    choose(m) {
+      if (m !== 'auto' && !actions.has(m)) return;
+      mode = m;
+      if (m === 'auto') { idx = -1; play(FIRST); } else play(m);
+    },
+    mode: () => mode,
     update(dt) { mixer.update(dt); },
   };
 }
