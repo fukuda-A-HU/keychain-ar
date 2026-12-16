@@ -58,8 +58,16 @@ export async function hubFetch(env, path, token, init = {}) {
   if (!res.ok) {
     console.error(path, res.status, text.slice(0, 300));
     let msg = 'VRoid Hub の呼び出しに失敗しました（' + res.status + '）';
-    try { const j = JSON.parse(text); if (j.error && j.error.message) msg += '：' + j.error.message; } catch (e) { /* そのまま */ }
-    throw new AppError(msg);
+    let hubCode = '';
+    try {
+      const j = JSON.parse(text);
+      if (j.error && j.error.message) msg += '：' + j.error.message;
+      if (j.error && j.error.code) hubCode = String(j.error.code);
+    } catch (e) { /* そのまま */ }
+    const err = new AppError(msg);
+    err.status = res.status;
+    err.hubCode = hubCode;
+    throw err;
   }
   return JSON.parse(text || '{}');
 }
@@ -117,7 +125,16 @@ export async function findOwnCharacter(env, accountId, characterId) {
 export async function modelDownloadUrl(env, accountId, characterId, own) {
   const token = await accessToken(env, accountId);
   const path = own ? '/api/download_licenses' : '/api/download_licenses/multiplay';
-  const lic = await hubPost(env, path, token, { character_model_id: characterId });
+  let lic;
+  try {
+    lic = await hubPost(env, path, token, { character_model_id: characterId });
+  } catch (e) {
+    // 古いスコープのトークンや、他の人の利用を許可していないモデルだと 403 になる
+    if (!own && e.status === 403) {
+      throw new AppError('いまはこのキャラをARで表示できません。持ち主がVRoid Hubと連携し直すと表示できるようになります。', 'relink');
+    }
+    throw e;
+  }
   const licenseId = lic.data && lic.data.id;
   if (!licenseId) throw new AppError('ライセンスを発行できませんでした');
   const res = await fetch(hubBase(env) + '/api/download_licenses/' + encodeURIComponent(licenseId) + '/download', {

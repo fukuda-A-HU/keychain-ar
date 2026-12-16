@@ -23,7 +23,8 @@ import {
   characters, previewModel, setCharacter, arSet, modelUrl, markerImages, imageEntry, appUrl,
 } from './keychains.js';
 
-const SCOPE = 'default';
+// マルチプレイ用ライセンスはこのスコープで連携したトークンでないと発行できない（OAUTH_FORBIDDEN になる）
+const scopeOf = (env) => env.VROID_SCOPE || 'default multiplay';
 
 export default {
   async fetch(request, env) {
@@ -165,7 +166,7 @@ async function vroidLinkUrl(d, ctx) {
       .bind(state, verifier, account.account_id, safeBack(env, d.back), now + 600000),
   ]);
   const q = {
-    response_type: 'code', client_id: env.VROID_CLIENT_ID, redirect_uri: redirectUri(env), scope: SCOPE,
+    response_type: 'code', client_id: env.VROID_CLIENT_ID, redirect_uri: redirectUri(env), scope: scopeOf(env),
     state, code_challenge: challenge, code_challenge_method: 'S256',
   };
   return { status: 'ok', url: hubBase(env) + '/oauth/authorize?' + toQuery(q) };

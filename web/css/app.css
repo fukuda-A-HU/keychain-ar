@@ -47,10 +47,14 @@ button:disabled { opacity: .5; cursor: default; }
 .demo { border: 1px dashed #c9a400; background: #fffbea; font-size: 13px; }
 .demo h2 { font-size: 14px; margin: 0 0 6px; }
 .demo label { display: block; margin: 6px 0; }
-details.license { font-size: 13px; color: var(--muted); }
-details.license table { border-collapse: collapse; width: 100%; margin-top: 6px; }
-details.license td { padding: 3px 0; border-bottom: 1px solid var(--line); }
-details.license td:last-child { text-align: right; }
+dialog.terms { width: min(92vw, 420px); border: 0; border-radius: 20px; padding: 22px 20px 18px; color: var(--text); }
+dialog.terms::backdrop { background: rgba(20, 18, 30, .45); }
+dialog.terms h2 { margin: 0 0 6px; font-size: 18px; }
+dialog.terms table { border-collapse: collapse; width: 100%; margin: 10px 0 16px; font-size: 14px; }
+dialog.terms td { padding: 7px 0; border-bottom: 1px solid var(--line); }
+dialog.terms td:last-child { text-align: right; font-weight: 600; }
+.terms-btns { display: flex; gap: 10px; }
+.terms-btns .btn { flex: 1; text-align: center; }
 .hidden { display: none !important; }
 .err { color: var(--danger); font-size: 14px; }
 /* AR */

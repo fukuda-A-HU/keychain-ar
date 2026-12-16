@@ -740,15 +740,26 @@ function othersScreen(t) {
       ${p.comment ? `<p class="pcomment">${h(p.comment)}</p>` : ''}
       <div class="plinks">${p.links.map((l) => `<a class="plink" href="${h(l.url)}" target="_blank" rel="noopener noreferrer nofollow">
         <span class="plabel">${h(l.label)}</span><span class="purl">${h(linkText(l.url))}</span>${ICON_CHEV}</a>`).join('')}</div>
-      ${p.character && p.character.license ? '<details class="license"><summary>キャラのモデルデータ利用条件</summary><table id="lic"></table></details>' : ''}
     </div>
     <div class="bottom">
-      ${t.ar ? `<a class="ar-btn" href="ar.html?k=${h(K)}">${ICON_CUBE}ARでキャラを見る</a>`
+      ${t.ar ? `<a class="ar-btn" id="arGo" href="ar.html?k=${h(K)}">${ICON_CUBE}ARでキャラを見る</a>`
     : `<div class="ar-off">${ICON_CUBE}<span>持ち主に許可をもらうとARでキャラクターを表示できます</span></div>`}
       <button class="link-btn" id="owner">持ち主の方はログイン</button>
-    </div>`, { full: true });
+    </div>
+    ${t.ar && p.character && p.character.license ? `<dialog class="terms" id="terms">
+      <h2>モデルデータ利用条件</h2>
+      <p class="muted small">${h(p.character.name || 'このキャラ')}のモデルは、作者が決めた次の条件で使えます。確認してから、ARで表示してください。</p>
+      <table id="lic"></table>
+      <div class="terms-btns"><button class="btn btn-ghost" id="termsNo" type="button">やめる</button>
+        <a class="btn btn-primary" href="ar.html?k=${h(K)}">確認してARで表示</a></div>
+    </dialog>` : ''}`, { full: true });
   on('#owner', ownerLogin);
-  if (p.character && p.character.license) import('./license.js').then(({ renderLicense }) => renderLicense($('#lic'), p.character.license));
+  const terms = $('#terms');
+  if (terms) {
+    import('./license.js').then(({ renderLicense }) => renderLicense($('#lic'), p.character.license));
+    on('#arGo', (e) => { e.preventDefault(); terms.showModal(); });
+    on('#termsNo', () => terms.close());
+  }
   // ARのオン・オフが変わったら出し分けを変える（タッチの数は数えない）
   const poll = setInterval(async () => {
     if (document.hidden) return;
