@@ -17,7 +17,7 @@
   <div class="grow"></div>
   <button class="btn btn-ghost btn-small" id="demo">デモを1つ作る</button>
   <a class="btn btn-ghost btn-small" href="#write">タグに書き込む</a>
-  <button class="btn btn-ghost btn-small" id="openTag">タグのURL・マーカー</button>
+  <button class="btn btn-ghost btn-small" id="openTag">マーカー</button>
   <a class="btn btn-ghost btn-small" href="admin/gmail">メールの送信元</a>
   <span class="muted small" id="who"></span>
 </header>
@@ -50,7 +50,7 @@
     <div class="d-nav"><a href="#">‹ 一覧に戻る</a></div>
     <section class="card wr">
       <h2>タグにまとめて書き込む</h2>
-      <p class="muted small">タグごとに、そのタグの UID 入りの URL を書きます。UID ミラーは必要ありません。書いたタグは、お客さんが最初にタッチしたときに一覧に増えます。</p>
+      <p class="muted small">タグごとに、そのタグのUID入りのURLを書きます。書いたタグは、お客さんが最初にタッチしたときに一覧に増えます。</p>
       <p class="warn hidden" id="wrNoNfc">この画面からの書き込みは、Android の Chrome で開いたときだけ使えます。</p>
       <div class="wr-status" id="wrStatus" role="status" aria-live="polite">「書き込みを始める」を押してください</div>
       <div class="btns">
@@ -76,11 +76,8 @@
 </dialog>
 
 <dialog id="tagDialog" class="tag-dialog">
-  <h2>タグのURL・マーカー</h2>
-  <p class="muted small">NFCタグに書くURL（全タグ共通・UIDミラーをオン）</p>
-  <div class="qr tpl-qr" id="tplQr" role="img" aria-label="NFCタグに書くURLのQRコード"></div>
-  <div class="tagurl"><code id="tagTemplate"></code><button class="btn btn-ghost btn-small" id="copyTemplate">コピー</button></div>
-  <p class="muted small">キーホルダーは事前に作りません。タグを最初にタッチした人が持ち主になり、そのときに一覧へ増えます。</p>
+  <h2>マーカー</h2>
+  <p class="muted small">タグは「<a href="#write" id="tagWriteLink">タグに書き込む</a>」から1枚ずつ書きます。キーホルダーは事前に作りません。タグを最初にタッチした人が持ち主になり、そのときに一覧に増えます。</p>
   <p class="muted small">デモ用の標準マーカー</p>
   <div class="markers">
     <a href="markers/demo-front.png" target="_blank" rel="noopener"><img src="markers/demo-front.png" alt="標準マーカー（表）"><span>表</span></a>

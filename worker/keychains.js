@@ -1,4 +1,4 @@
-// キーホルダー（タグ）。NTAG213 の UID ミラーで、全タグに同じ URL（/t/00000000000000）を書き、読まれるたびに UID が入る。
+// キーホルダー（タグ）。管理画面の「タグに書き込む」で、タグごとにその UID 入りの URL（/t/<UID>）を書く。
 // 知らない UID は最初にタッチした人が登録をはじめたときに作り、その人が「URL だけ」か「プロフィール・AR」として登録する。
 // 間違った人が登録したときは、管理画面で持ち主を外す（未登録に戻す）
 import { AppError, randomId, sha256, safeLink, decodeDataUrl, cleanText, iso } from './lib.js';
@@ -18,10 +18,9 @@ export const LINK_LABELS = ['X', 'Instagram', 'TikTok', 'YouTube', 'BOOTH', 'pix
 
 export const appUrl = (env) => env.APP_URL.replace(/\/?$/, '/');
 export const TAG_PLACEHOLDER = '00000000000000';
-/** タグの UID（16 進 14 桁。小文字にそろえて keychain_id にする）。全部 0 はミラーが効いていない */
+/** タグの UID（16 進 14 桁。小文字にそろえて keychain_id にする）。全部 0 は前の共通 URL のまま（書き込みがまだ） */
 export const isUid = (k) => /^[0-9a-f]{14}$/.test(String(k || '')) && String(k) !== TAG_PLACEHOLDER;
 export const uidText = (k) => (isUid(k) ? String(k).toUpperCase() : '');
-export const tagTemplateUrl = (env) => appUrl(env) + 't/' + TAG_PLACEHOLDER;
 export const tagUrl = (env, id) => (isUid(id) ? appUrl(env) + 't/' + uidText(id) : appUrl(env) + '?k=' + id);
 export const numberText = (n, demo) => (demo ? 'DEMO-' : 'K-') + String(n).padStart(4, '0');
 const validId = (k) => /^[a-z0-9]{6,20}$/.test(String(k || ''));
