@@ -385,6 +385,7 @@ async function run8thWall({ images, markerKey, vrmP, motionsP }) {
   let placed = false;
   let current = null;
   let stage = null;
+  let gl = null; // three.js の描画に使う WebGL（画像の読み込み設定を毎フレーム戻すため）
   const onImage = ({ detail }) => {
     if (!stage || !names.includes(detail.name)) return;
     if (current !== detail.name) stage.snapNext();
@@ -400,7 +401,8 @@ async function run8thWall({ images, markerKey, vrmP, motionsP }) {
     const module = {
       name: 'print-keyholder',
       onStart: () => {
-        const { scene, camera } = XR8.Threejs.xrScene();
+        const { scene, camera, renderer } = XR8.Threejs.xrScene();
+        gl = renderer?.getContext?.() || null;
         stage = makeStage(scene, vrm, motions, camera);
         sceneSel.stage = stage;
         // 最初のカメラの位置（高さ y は 0 より上にする決まり）
@@ -411,7 +413,17 @@ async function run8thWall({ images, markerKey, vrmP, motionsP }) {
       },
       onUpdate: () => { if (stage) stage.step(placed ? pose : null); },
       // three.js が描いた直後（同じフレームのうち）に写す
-      onRender: () => capture.frame(),
+      onRender: () => {
+        // 背景の絵（canvas から作る画像）を three.js が読み込むと、画像の読み込み設定（上下反転など）が
+        // 変わったまま残る。そのままだとカメラの映像の取り込みに影響して映像が止まることがあるので、毎フレーム元に戻す
+        if (gl) {
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+          gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+          gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.BROWSER_DEFAULT_WEBGL);
+          gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+        }
+        capture.frame();
+      },
       onCameraStatusChange: ({ status }) => {
         if (status === 'requesting') msg('カメラを起動しています…');
         if (status === 'failed') {
@@ -475,7 +487,7 @@ function setupMotionChips(motions) {
 // 背景の切り替えボタン（モーションと同じ並び。上の段に出す）
 function setupSceneChips() {
   const box = $('scenes');
-  if (box.dataset.ready) return;
+  if (!box || box.dataset.ready) return; // 古い ar.html が残っているときは出さない（AR は止めない）
   box.dataset.ready = '1';
   for (const s of SCENES) {
     const b = document.createElement('button');
