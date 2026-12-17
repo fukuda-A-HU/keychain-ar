@@ -24,6 +24,9 @@ const XR_TIMEOUT = 20000;
 
 // 背景の選択（ボタンで切り替え。キャラを出し直しても選んだものを使う）
 const sceneSel = { key: 'box', stage: null };
+// 調べるための切り替え（URL に付ける）。bg=0 は背景の仕組みを丸ごと使わない、dbg=1 は画面の左上に様子を出す
+const NO_BG = params.get('bg') === '0';
+const DBG = params.get('dbg') === '1';
 
 // キャラと揺れもの（髪・スカートなど）の準備。どちらのエンジンでも同じものを使う
 function makeStage(scene, vrm, motions, camera) {
@@ -61,7 +64,9 @@ function makeStage(scene, vrm, motions, camera) {
   scene.add(root);
 
   // 背景（白いスタジオ・雪の夜など）。'box' はいつもの箱
-  const scenes = makeScenes({ camera, figW: t.w * k * 0.75, hemi, sun });
+  const scenes = NO_BG
+    ? { group: new THREE.Group(), choose: () => ({ reflect: false }), tick() {} }
+    : makeScenes({ camera, figW: t.w * k * 0.75, hemi, sun });
   root.add(scenes.group);
   // 床への映り込み：キャラの写しを床で上下に反転して置き、毎フレーム同じ姿勢にそろえる
   let mirror = null;
@@ -385,6 +390,7 @@ async function run8thWall({ images, markerKey, vrmP, motionsP }) {
   let placed = false;
   let current = null;
   let stage = null;
+  const dbg = DBG ? makeDebug() : null;
   let gl = null; // three.js の描画に使う WebGL（画像の読み込み設定を毎フレーム戻すため）
   const onImage = ({ detail }) => {
     if (!stage || !names.includes(detail.name)) return;
@@ -411,6 +417,7 @@ async function run8thWall({ images, markerKey, vrmP, motionsP }) {
         msg('キーホルダーの絵をカメラに映してください');
         resolve();
       },
+      onProcessGpu: ({ frameStartResult } = {}) => { if (dbg) dbg.cam(frameStartResult); },
       onUpdate: () => { if (stage) stage.step(placed ? pose : null); },
       // three.js が描いた直後（同じフレームのうち）に写す
       onRender: () => {
@@ -423,6 +430,7 @@ async function run8thWall({ images, markerKey, vrmP, motionsP }) {
           gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
         }
         capture.frame();
+        if (dbg) dbg.draw(gl, placed);
       },
       onCameraStatusChange: ({ status }) => {
         if (status === 'requesting') msg('カメラを起動しています…');
@@ -487,7 +495,7 @@ function setupMotionChips(motions) {
 // 背景の切り替えボタン（モーションと同じ並び。上の段に出す）
 function setupSceneChips() {
   const box = $('scenes');
-  if (!box || box.dataset.ready) return; // 古い ar.html が残っているときは出さない（AR は止めない）
+  if (NO_BG || !box || box.dataset.ready) return; // 古い ar.html が残っているときは出さない（AR は止めない）
   box.dataset.ready = '1';
   for (const s of SCENES) {
     const b = document.createElement('button');
@@ -608,3 +616,30 @@ main().catch((e) => {
   $('start').classList.add('hidden'); // 表示できないときは「ARをはじめる」を出さない
   msg(e.code === 'forbidden' ? 'いまは持ち主がARをお休みしています' : (e.name === 'NotAllowedError' ? 'カメラの使用を許可してください' : e.message));
 });
+
+// 調べるための表示（dbg=1 のときだけ）。描いた回数・カメラの映像が新しくなった回数（1秒あたり）・WebGL のエラー
+function makeDebug() {
+  const el = document.createElement('div');
+  el.style.cssText = 'position:fixed;left:8px;top:8px;z-index:99;background:rgba(0,0,0,.7);color:#0f0;font:12px/1.4 monospace;padding:6px 8px;border-radius:6px;pointer-events:none;white-space:pre';
+  document.body.appendChild(el);
+  let frames = 0, camNew = 0, camSame = 0, lastVt = null, errs = 0, lastErr = 0, t0 = performance.now(), text = '';
+  return {
+    cam(r) {
+      if (!r) return;
+      const vt = r.videoTime;
+      if (r.repeatFrame || (vt != null && vt === lastVt)) camSame++; else camNew++;
+      lastVt = vt;
+    },
+    draw(gl, placed) {
+      frames++;
+      if (gl) { let e; while ((e = gl.getError()) !== gl.NO_ERROR) { errs++; lastErr = e; } }
+      const now = performance.now();
+      if (now - t0 >= 1000) {
+        const s = (now - t0) / 1000;
+        text = `描画 ${(frames / s).toFixed(0)}/s\nカメラ新 ${(camNew / s).toFixed(0)}/s 同 ${(camSame / s).toFixed(0)}/s\n時刻 ${lastVt == null ? '-' : Number(lastVt).toFixed(2)}\nGLエラー ${errs}${lastErr ? ' (0x' + lastErr.toString(16) + ')' : ''}\n置いた ${placed ? 'はい' : 'いいえ'} 背景 ${NO_BG ? 'なし' : sceneSel.key}`;
+        el.textContent = text;
+        frames = camNew = camSame = 0; t0 = now;
+      }
+    },
+  };
+}
