@@ -247,13 +247,18 @@ async function run8thWall({ images, markerKey, vrmP, motionsP }) {
   const canvas = document.createElement('canvas');
   canvas.id = 'xrCanvas';
   $('arContainer').appendChild(canvas);
-  const fit = () => {
-    const r = Math.min(devicePixelRatio || 1, 2);
-    canvas.width = Math.round(innerWidth * r);
-    canvas.height = Math.round(innerHeight * r);
-  };
-  fit();
-  addEventListener('resize', fit);
+  // 大きさは 8th Wall の FullWindowCanvas に任せる（ない版だけ自前で合わせる）。
+  // 見た目の大きさは CSS で画面いっぱいに固定する（three.js が style に画素数を書いて拡大表示になるのを防ぐ）
+  const fullWindow = XR8.FullWindowCanvas?.pipelineModule?.();
+  if (!fullWindow) {
+    const fit = () => {
+      const r = Math.min(devicePixelRatio || 1, 2);
+      canvas.width = Math.round(innerWidth * r);
+      canvas.height = Math.round(innerHeight * r);
+    };
+    fit();
+    addEventListener('resize', fit);
+  }
   canvas.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
 
   const capture = makeCapture({
@@ -309,6 +314,7 @@ async function run8thWall({ images, markerKey, vrmP, motionsP }) {
     };
     XR8.XrController.configure({ imageTargetData, disableWorldTracking: false, scale: 'responsive' });
     XR8.addCameraPipelineModules([
+      ...(fullWindow ? [fullWindow] : []),     // キャンバスを画面いっぱいの画素数に保つ
       XR8.GlTextureRenderer.pipelineModule(), // カメラの映像を描く
       XR8.Threejs.pipelineModule(),           // three.js のシーンを作って描く
       XR8.XrController.pipelineModule(),      // まわりの空間の追跡（SLAM）と画像ターゲット
