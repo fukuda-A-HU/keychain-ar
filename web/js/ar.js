@@ -7,6 +7,8 @@ import { CONFIG } from './config.js';
 import { loadVrm, idle, tPoseSize } from './vrm.js';
 import { makeCapture, saveBlob } from './ar-capture.js';
 import { loadMotions, MOTION_CREDIT } from './vrm-motion.js';
+import { makeScenes, SCENES } from './ar-scenes.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -20,9 +22,13 @@ const XR_CREDIT = 'Powered by 8th Wall Engine · © 2026 Niantic Spatial, Inc. �
 const REC_MAX_SEC = 60;
 const XR_TIMEOUT = 20000;
 
+// 背景の選択（ボタンで切り替え。キャラを出し直しても選んだものを使う）
+const sceneSel = { key: 'box', stage: null };
+
 // キャラと揺れもの（髪・スカートなど）の準備。どちらのエンジンでも同じものを使う
-function makeStage(scene, vrm, motions) {
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x8877aa, 1.6));
+function makeStage(scene, vrm, motions, camera) {
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x8877aa, 1.6);
+  scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffffff, 1.4);
   sun.position.set(0.5, 1, 2);
   scene.add(sun);
@@ -53,6 +59,49 @@ function makeStage(scene, vrm, motions) {
   root.add(recess.group);
   root.add(holder);
   scene.add(root);
+
+  // 背景（白いスタジオ・雪の夜など）。'box' はいつもの箱
+  const scenes = makeScenes({ camera, figW: t.w * k * 0.75, hemi, sun });
+  root.add(scenes.group);
+  // 床への映り込み：キャラの写しを床で上下に反転して置き、毎フレーム同じ姿勢にそろえる
+  let mirror = null;
+  function makeMirror() {
+    const copy = SkeletonUtils.clone(vrm.scene);
+    const src = [], dst = [];
+    vrm.scene.traverse((o) => src.push(o));
+    copy.traverse((o) => { dst.push(o); o.frustumCulled = false; });
+    const flip = new THREE.Group();
+    flip.scale.set(1, -1, 1);
+    flip.position.y = -ih; // 床（-ih/2）を境に上下を反転
+    const inner = new THREE.Group();
+    inner.position.copy(holder.position);
+    inner.add(copy);
+    flip.add(inner);
+    root.add(flip);
+    return {
+      flip,
+      sync() {
+        for (let i = 0; i < src.length; i++) {
+          const a = src[i], b = dst[i];
+          if (!b) break;
+          b.position.copy(a.position); b.quaternion.copy(a.quaternion); b.scale.copy(a.scale);
+          const ma = a.morphTargetInfluences, mb = b.morphTargetInfluences;
+          if (ma && mb) for (let m = 0; m < ma.length; m++) mb[m] = ma[m];
+        }
+      },
+    };
+  }
+  function setScene(key) {
+    const box = key === 'box';
+    recess.walls.visible = box;
+    recess.shadow.visible = box;
+    const { reflect } = scenes.choose(key);
+    if (reflect && !mirror) {
+      try { mirror = makeMirror(); } catch (e) { console.warn('映り込みを作れませんでした', e); mirror = false; }
+    }
+    if (mirror) mirror.flip.visible = reflect;
+  }
+  setScene(sceneSel.key);
 
   // 揺れものを AR の世界の大きさに合わせる（戻る力・重力・当たり判定は世界の単位で効くため）。
   // 計算はキャラ（holder）基準の空間で行い、カードの動きで揺れものが振られないようにする。
@@ -119,7 +168,10 @@ function makeStage(scene, vrm, motions) {
       } else {
         vrm.update(dt);
       }
+      if (mirror?.flip.visible) mirror.sync();
+      scenes.tick(clock.elapsedTime);
     },
+    setScene,
     hide() { root.visible = false; snap = true; fresh = true; },
   };
 }
@@ -147,11 +199,13 @@ function makeRecess(iw, ih, D) {
   rim.position.z = 0.001;
   group.add(rim);
   // 箱の内側（奥・床・天井・左右）。奥ほど明るく、上と横は少し暗くして凹んで見せる
+  const walls = new THREE.Group();
+  group.add(walls);
   const wall = (w, h, color, x, y, z, rx, ry) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ color, roughness: 0.9 }));
     m.position.set(x, y, z);
     m.rotation.set(rx, ry, 0);
-    group.add(m);
+    walls.add(m);
   };
   const H = Math.PI / 2;
   wall(iw, ih, 0xf4efe9, 0, 0, -D, 0, 0);
@@ -166,7 +220,7 @@ function makeRecess(iw, ih, D) {
   );
   shadow.rotation.x = -H;
   group.add(shadow);
-  return { group, shadow };
+  return { group, walls, shadow };
 }
 
 function blink(vrm, t) {
@@ -202,9 +256,11 @@ async function runMindAR({ images, markerKey, vrmP, motionsP }) {
     missTolerance: 10,
   });
   const { renderer, scene, camera } = mindar;
-  const stage = makeStage(scene, vrm, motions);
+  const stage = makeStage(scene, vrm, motions, camera);
+  sceneSel.stage = stage;
   if (motions) showCredit('creditMotion');
   setupMotionChips(motions);
+  setupSceneChips();
   let target = null; // いま見えているアンカー
   images.forEach((_, i) => {
     const anchor = mindar.addAnchor(i);
@@ -345,7 +401,8 @@ async function run8thWall({ images, markerKey, vrmP, motionsP }) {
       name: 'print-keyholder',
       onStart: () => {
         const { scene, camera } = XR8.Threejs.xrScene();
-        stage = makeStage(scene, vrm, motions);
+        stage = makeStage(scene, vrm, motions, camera);
+        sceneSel.stage = stage;
         // 最初のカメラの位置（高さ y は 0 より上にする決まり）
         camera.position.set(0, 2, 2);
         XR8.XrController.updateCameraProjectionMatrix({ origin: camera.position, facing: camera.quaternion });
@@ -385,6 +442,7 @@ async function run8thWall({ images, markerKey, vrmP, motionsP }) {
   showCredit('creditXr');
   if (motions) showCredit('creditMotion');
   setupMotionChips(motions);
+  setupSceneChips();
   setupUi({
     // キャラを消して、もう一度絵から置き直す（空間の基準も今のカメラの位置で取り直す）
     reset: () => {
@@ -410,6 +468,30 @@ function setupMotionChips(motions) {
     const chip = e.target.closest('.chip');
     if (!chip) return;
     motions.choose(chip.dataset.m);
+    for (const c of box.querySelectorAll('.chip')) c.classList.toggle('on', c === chip);
+  });
+}
+
+// 背景の切り替えボタン（モーションと同じ並び。上の段に出す）
+function setupSceneChips() {
+  const box = $('scenes');
+  if (box.dataset.ready) return;
+  box.dataset.ready = '1';
+  for (const s of SCENES) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip' + (s.key === sceneSel.key ? ' on' : '');
+    b.dataset.s = s.key;
+    b.textContent = s.label;
+    box.append(b);
+  }
+  box.classList.remove('hidden');
+  document.body.classList.add('scenes-on');
+  box.addEventListener('click', (e) => {
+    const chip = e.target.closest('.chip');
+    if (!chip) return;
+    sceneSel.key = chip.dataset.s;
+    sceneSel.stage?.setScene(sceneSel.key);
     for (const c of box.querySelectorAll('.chip')) c.classList.toggle('on', c === chip);
   });
 }
