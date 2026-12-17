@@ -51,6 +51,11 @@ const devNote = (r) => (r && r.devCode ? `<p class="dev">開発用：コード�
 const linkText = (url) => String(url).replace(/^https?:\/\//, '').replace(/\/$/, '');
 const codeInput = (id) => `<input id="${id}" class="input code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000">`;
 const ICON_CUBE = '<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M3 7l9 5 9-5M12 12v10"/></svg>';
+const ICON_PEN = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>';
+const ICON_BACK = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>';
+const ICON_CAM = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+/** 公開プロフィールと同じ正方形の大きな写真（写真がなければ名前の1文字目） */
+const heroImg = (url, name, empty = '') => (url ? `<img src="${h(url)}" alt="">` : `<div class="hero-empty">${h(Array.from(name || '')[0] || empty)}</div>`);
 const ICON_CHEV = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
 
 // 登録をはじめたときの合札（30 分だけ有効。タブを閉じると消える）
@@ -104,14 +109,14 @@ async function home() {
     if (e.code === 'login') return home();
     return errorScreen(e.message);
   }
-  show(`<header class="bar"><span class="muted">${h(r.email)}</span></header>
-    <h1 class="title">自分のキーホルダー</h1>
-    <div class="stack">${r.keychains.map((k) => `
-      <a class="kc-row" href="/?k=${h(k.keychainId)}">
-        ${k.thumbUrl ? `<img src="${h(k.thumbUrl)}" alt="">` : '<span class="noimg"></span>'}
-        <span class="grow"><b>${h(k.name || '（名前なし）')}</b><span class="muted">${h(k.number)}${k.arOn ? ' ・ AR公開中' : ''}</span></span>${ICON_CHEV}</a>`).join('')
-      || '<p class="muted">まだありません。キーホルダーのタグにタッチして登録してください。</p>'}</div>
-    <button class="btn btn-ghost" id="logout">ログアウト</button>`);
+  show(`<div class="mine-head"><div class="mine-title">自分のキーホルダー</div><div class="muted small">${h(r.email)}</div></div>
+    ${r.keychains.length ? `<div class="kc-grid">${r.keychains.map((k) => `
+      <a class="kc-card" href="/?k=${h(k.keychainId)}">
+        ${k.thumbUrl ? `<img src="${h(k.thumbUrl)}" alt="">` : `<span class="kc-empty">${h(Array.from(k.name || '')[0] || '？')}</span>`}
+        ${k.arOn ? `<span class="kc-badge">${ICON_CUBE}AR公開中</span>` : ''}
+        <span class="kc-tx"><b>${h(k.name || '（名前なし）')}</b><small>${h(k.number)}</small></span></a>`).join('')}</div>`
+    : '<p class="muted mine-empty">まだありません。キーホルダーのタグにタッチして登録してください。</p>'}
+    <div class="bottom"><button class="link-btn" id="logout">ログアウト</button></div>`, { full: true });
   on('#logout', (e) => busy(e.currentTarget, async () => { await api.logout(); home(); }));
 }
 
@@ -422,25 +427,19 @@ function bindLinkRows() {
 function profileScreen(kc, pendingThumb = null, draft = null) {
   const d = draft || { name: kc.name, comment: kc.comment, links: kc.links.length ? kc.links : [{ label: 'X', url: '' }] };
   const thumb = pendingThumb || kc.thumbUrl;
-  show(`${inSetup() ? '<div class="step">はじめの設定 1/4</div>' : ''}
-    <h1 class="title">このキーホルダーで見せる内容</h1>
-    <p class="muted small">キーホルダーごとに別のプロフィールにできます。</p>
-    <div class="thumb-pick">
-      ${thumb ? `<img class="thumb-big" src="${h(thumb)}" alt="">` : '<div class="thumb-big noimg">正方形の画像</div>'}
-      <button class="btn btn-ghost btn-small" id="pick">画像を選ぶ</button>
+  show(`<div class="hero">${heroImg(thumb, d.name, '？')}
+      <div class="hero-top">${inSetup() ? '<span class="chip dark">はじめの設定 1/4</span>' : `<button class="chip dark" id="cancel" type="button">${ICON_BACK}やめる</button>`}</div>
+      <button class="chip hero-pick" id="pick" type="button">${ICON_CAM}${thumb ? '写真を変える' : '写真を選ぶ'}</button></div>
+    <div class="profile">
+      <p class="muted small pnote">キーホルダーごとに別のプロフィールにできます。</p>
+      <div class="pfield"><label class="pfl" for="name">名前</label><input id="name" class="pin pin-name" maxlength="30" value="${h(d.name)}"></div>
+      <div class="pfield"><label class="pfl" for="comment">ひとこと（40文字まで） <span id="cnt"></span></label><input id="comment" class="pin" maxlength="40" value="${h(d.comment)}"></div>
+      <div class="pfield"><div class="pfl">SNS・リンク（5件まで）</div>
+        <div id="links" class="plinks pedit">${d.links.map(linkRow).join('')}</div>
+        <button class="dashed" id="add" type="button">＋ リンクを追加</button></div>
+      <p class="err"></p>
     </div>
-    <section class="card stack">
-      <label class="label" for="name">名前</label>
-      <input id="name" class="input" maxlength="30" value="${h(d.name)}">
-      <label class="label" for="comment">ひとこと（40文字まで） <span class="muted" id="cnt"></span></label>
-      <input id="comment" class="input" maxlength="40" value="${h(d.comment)}">
-      <div class="label">SNS・リンク（5件まで）</div>
-      <div id="links" class="stack">${d.links.map(linkRow).join('')}</div>
-      <button class="dashed" id="add" type="button">＋ リンクを追加</button>
-    </section>
-    <button class="btn btn-primary" id="save">${inSetup() ? '次へ' : '保存'}</button>
-    ${inSetup() ? '' : '<button class="btn btn-ghost" id="cancel">やめる</button>'}
-    <p class="err"></p>`);
+    <div class="bottom"><button class="ar-btn" id="save" type="button">${inSetup() ? '次へ' : '保存'}</button></div>`, { full: true });
   const count = () => { $('#cnt').textContent = Array.from($('#comment').value).length + '/40'; };
   count();
   on('#comment', count, 'input');
@@ -659,40 +658,39 @@ function ownerScreen(kc, count) {
   const todo = [];
   if (!kc.hasFront) todo.push('<button class="btn btn-ghost btn-small" id="doFront">ARの目印（表）を撮る</button>');
   if (!kc.character) todo.push('<button class="btn btn-ghost btn-small" id="doChara">キャラを選ぶ</button>');
-  show(`<header class="bar">
-      <span class="muted small">${h(kc.number)}${kc.isDemo ? '（デモ）' : ''}</span>
-      <a class="small" href="/">${count > 1 ? `ほかのキーホルダー（${count - 1}個）` : '自分のキーホルダー'}</a>
-    </header>
-    <div class="row">
-      ${kc.thumbUrl ? `<img class="thumb-mid" src="${h(kc.thumbUrl)}" alt="">` : '<div class="thumb-mid noimg"></div>'}
-      <div class="grow"><div class="name">${h(kc.name || '（名前なし）')}</div><p class="comment">${h(kc.comment)}</p></div>
+  const row = (id, label, sub = '', img = '', cls = '') => `<button class="mi${cls}" id="${id}" type="button">${img}<span class="ml">${h(label)}${sub ? `<small>${h(sub)}</small>` : ''}</span>${cls ? '' : ICON_CHEV}</button>`;
+  show(`<div class="hero">${heroImg(kc.thumbUrl, kc.name, '？')}
+      <div class="hero-top"><span class="chip dark">${h(kc.number)}${kc.isDemo ? '（デモ）' : ''}</span>
+        <a class="chip" href="/">${count > 1 ? `ほかのキーホルダー（${count - 1}個）` : '自分のキーホルダー'}${ICON_CHEV}</a></div></div>
+    <div class="profile">
+      <div class="phead"><div class="pname">${h(kc.name || '（名前なし）')}</div><button class="edit-btn" id="edit" type="button">${ICON_PEN}編集</button></div>
+      ${kc.comment ? `<p class="pcomment">${h(kc.comment)}</p>` : ''}
+      ${kc.links.length ? `<div class="plinks">${kc.links.map((l) => `<a class="plink" href="${h(l.url)}" target="_blank" rel="noopener noreferrer">
+        <span class="plabel">${h(l.label)}</span><span class="purl">${h(linkText(l.url))}</span>${ICON_CHEV}</a>`).join('')}</div>` : ''}
+      <div class="osec">持ち主だけに見えています</div>
+      <section class="opanel${arOn ? ' on' : ''}">
+        <div class="row">
+          <div class="grow"><div class="big-s">ARを見せる</div><p class="muted small">オンの間、タッチした人に「ARでキャラを見る」が出ます。</p></div>
+          <button class="switch${arOn ? ' on' : ''}" id="toggle" role="switch" aria-checked="${arOn}" aria-label="ARを見せる" ${todo.length ? 'disabled' : ''}><span></span></button>
+        </div>
+        ${todo.length ? `<p class="muted small">ARを見せるには、先にこれを済ませてください。</p><div class="row wrap todo">${todo.join('')}</div>` : `
+        <div class="seg" role="group" aria-label="見せる時間">
+          <button data-m="30">30分</button><button data-m="60">1時間</button><button data-m="today">今日いっぱい</button>
+        </div>
+        <p class="accent small" id="left">${h(remaining(kc.arUntil))}</p>`}
+      </section>
+      <div class="omenu">
+        ${row('chara', kc.character ? 'キャラを変える' : 'キャラを選ぶ', kc.character ? `今は ${kc.character.name}` : '', kc.character ? `<img src="${h(kc.character.thumb)}" alt="">` : '')}
+        ${!kc.isDemo ? row('front', 'ARの目印（表）を撮り直す') + row('back', 'ARの目印（裏）を撮り直す') : ''}
+        ${kc.vroidLinked ? row('relink', 'VRoid Hubと連携し直す') : ''}
+        ${kc.vroidLinked ? row('unlink', 'VRoid Hubの連携を外す', kc.vroidName || '', '', ' danger') : ''}
+      </div>
+      <p class="err"></p>
     </div>
-    ${kc.links.length ? `<div class="stack tight">${kc.links.map((l) => `<a class="own-link" href="${h(l.url)}" target="_blank" rel="noopener noreferrer"><b>${h(l.label)}</b><span>${h(l.url)}</span></a>`).join('')}</div>` : ''}
-    <section class="card stack ar-box${arOn ? ' on' : ''}">
-      <div class="row">
-        <div class="grow"><div class="big-s">ARを見せる</div><p class="muted small">オンの間、タッチした人に「ARでキャラを見る」が出ます。</p></div>
-        <button class="switch${arOn ? ' on' : ''}" id="toggle" role="switch" aria-checked="${arOn}" aria-label="ARを見せる" ${todo.length ? 'disabled' : ''}><span></span></button>
-      </div>
-      ${todo.length ? `<p class="muted small">ARを見せるには、先にこれを済ませてください。</p><div class="row wrap">${todo.join('')}</div>` : `
-      <div class="seg" role="group" aria-label="見せる時間">
-        <button data-m="30">30分</button><button data-m="60">1時間</button><button data-m="today">今日いっぱい</button>
-      </div>
-      <p class="accent small" id="left">${h(remaining(kc.arUntil))}</p>`}
-    </section>
-    ${kc.character && kc.hasFront ? `<a class="btn btn-primary" href="ar.html?k=${h(kc.keychainId)}">ARで自分のキャラを見る</a>` : ''}
-    <button class="btn btn-ghost" id="edit">プロフィールを編集する</button>
-    <details class="more">
-      <summary>ほかの設定</summary>
-      <div class="stack">
-        ${kc.character ? `<div class="row"><img class="thumb" src="${h(kc.character.thumb)}" alt=""><div class="grow"><div class="muted small">ARで出すキャラ</div><b>${h(kc.character.name)}</b></div></div>` : ''}
-        <button class="btn btn-ghost" id="chara">${kc.character ? 'キャラを変える' : 'キャラを選ぶ'}</button>
-        ${!kc.isDemo ? '<button class="btn btn-ghost" id="front">ARの目印（表）を撮り直す</button><button class="btn btn-ghost" id="back">ARの目印（裏）を撮り直す</button>' : ''}
-        ${kc.vroidLinked ? `<button class="btn btn-ghost" id="relink">VRoid Hubと連携し直す</button>` : ''}
-        ${kc.vroidLinked ? `<button class="btn btn-ghost" id="unlink">VRoid Hubの連携を外す${kc.vroidName ? `（${h(kc.vroidName)}）` : ''}</button>` : ''}
-      </div>
-    </details>
-    <button class="btn btn-ghost" id="logout">ログアウト</button>
-    <p class="err"></p>`);
+    <div class="bottom">
+      ${kc.character && kc.hasFront ? `<a class="ar-btn" href="ar.html?k=${h(kc.keychainId)}">${ICON_CUBE}ARで自分のキャラを見る</a>` : ''}
+      <button class="link-btn" id="logout">ログアウト</button>
+    </div>`, { full: true });
   let mode = sessionStorage.getItem('pk_armode') || '60';
   const markSeg = () => $$('.seg button').forEach((b) => b.classList.toggle('sel', arOn && b.dataset.m === mode));
   markSeg();

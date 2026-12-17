@@ -193,3 +193,53 @@ details.more .stack { margin-top: 8px; }
 .ar-off { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-radius: 18px; background: #ebe8f3; color: #4a4658; font-size: 15px; line-height: 1.5; width: 100%; }
 .ar-off svg { flex: none; }
 .bottom .link-btn { color: var(--muted); font-size: 13px; text-decoration: none; }
+
+/* ───── 持ち主の画面・編集・一覧（公開プロフィールと同じ作り） ───── */
+.hero { position: relative; }
+button.ar-btn { border: 0; font: inherit; font-size: 17px; font-weight: 700; cursor: pointer; }
+.hero-top { position: absolute; left: 0; right: 0; top: 0; padding: 14px 14px 30px; display: flex; justify-content: space-between; align-items: center; gap: 8px; background: linear-gradient(rgba(20,18,30,.38), rgba(20,18,30,0)); }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; background: rgba(255,255,255,.92); color: var(--text); font-size: 13px; border: 0; text-decoration: none; cursor: pointer; }
+.chip.dark { background: rgba(20,18,30,.55); color: #fff; }
+.chip svg { flex: none; }
+.hero-pick { position: absolute; right: 14px; bottom: 14px; }
+.phead { display: flex; align-items: flex-start; gap: 10px; }
+.phead .pname { flex: 1; min-width: 0; }
+.edit-btn { flex: none; margin-top: 4px; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); background: #fff; font-size: 14px; color: var(--text); }
+.osec { font-size: 13px; font-weight: 700; color: var(--muted); margin: 6px 0 -8px; }
+.opanel { background: #fff; border-radius: 18px; padding: 16px 18px; box-shadow: 0 1px 2px rgba(28,27,34,.06), 0 4px 14px rgba(28,27,34,.06); display: flex; flex-direction: column; gap: 12px; }
+.opanel.on { box-shadow: 0 0 0 2px var(--accent), 0 4px 14px rgba(91,63,224,.16); }
+.opanel p { margin: 2px 0 0; }
+.opanel .todo .btn { border: 1px dashed #b9b2d6; background: var(--accent-soft); color: #3f27b3; }
+.omenu { background: #fff; border-radius: 18px; box-shadow: 0 1px 2px rgba(28,27,34,.06), 0 4px 14px rgba(28,27,34,.06); overflow: hidden; }
+.omenu:empty { display: none; }
+.mi { display: flex; align-items: center; gap: 12px; padding: 14px 18px; width: 100%; border: 0; border-top: 1px solid #f0eef6; border-radius: 0; background: none; text-align: left; color: var(--text); font-size: 15px; }
+.mi:first-child { border-top: 0; }
+.mi .ml { flex: 1; min-width: 0; }
+.mi .ml small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; overflow-wrap: anywhere; }
+.mi img { width: 36px; height: 36px; border-radius: 10px; object-fit: cover; flex: none; }
+.mi svg { color: #9a96a8; flex: none; }
+.mi.danger { color: var(--danger); }
+/* 編集 */
+.pnote { margin: 0 0 -6px; }
+.pfield { display: flex; flex-direction: column; gap: 6px; }
+.pfl { font-size: 12px; color: var(--muted); font-weight: 700; }
+.pin { font: inherit; font-size: 16px; padding: 13px 16px; border-radius: 16px; border: 1px solid transparent; background: #fff; box-shadow: 0 1px 2px rgba(28,27,34,.06), 0 4px 14px rgba(28,27,34,.06); width: 100%; min-width: 0; }
+.pin:focus { outline: 0; border-color: var(--accent); }
+.pin-name { font-size: 24px; font-weight: 800; }
+.pedit .link-row { padding: 12px 14px; border-radius: 18px; background: #fff; box-shadow: 0 1px 2px rgba(28,27,34,.06), 0 4px 14px rgba(28,27,34,.06); }
+.pedit .lid-wrap { border-color: transparent; background: #f4f2f9; }
+.pedit .lid-wrap:focus-within { border-color: var(--accent); }
+.pfield .dashed { border-radius: 16px; padding: 12px; }
+/* 一覧 */
+.mine-head { padding: 22px 20px 6px; }
+.mine-title { font-size: 28px; font-weight: 800; }
+.mine-empty { padding: 12px 20px; }
+.kc-grid { padding: 12px 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.kc-card { position: relative; display: flex; flex-direction: column; border-radius: 18px; overflow: hidden; background: #fff; box-shadow: 0 1px 2px rgba(28,27,34,.06), 0 4px 14px rgba(28,27,34,.06); text-decoration: none; color: var(--text); }
+.kc-card > img, .kc-empty { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
+.kc-empty { display: grid; place-items: center; font-size: 44px; font-weight: 800; color: #fff; background: linear-gradient(160deg, #8f7af0, #5B3FE0); }
+.kc-tx { padding: 10px 12px 12px; min-width: 0; }
+.kc-tx b { display: block; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kc-tx small { color: var(--muted); font-size: 12px; }
+.kc-badge { position: absolute; left: 8px; top: 8px; display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 11px; font-weight: 700; }
+.kc-badge svg { width: 12px; height: 12px; }
