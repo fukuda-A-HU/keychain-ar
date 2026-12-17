@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { api } from './api.js';
 import { CONFIG } from './config.js';
-import { loadVrm, idle, modelHeight } from './vrm.js';
+import { loadVrm, idle, tPoseSize } from './vrm.js';
 import { makeCapture, saveBlob } from './ar-capture.js';
 import { loadMotions, MOTION_CREDIT } from './vrm-motion.js';
 
@@ -27,18 +27,30 @@ function makeStage(scene, vrm, motions) {
   sun.position.set(0.5, 1, 2);
   scene.add(sun);
 
-  // マーカーの横幅を 1 として、キャラの大きさと位置を決める
+  // マーカーの横幅を 1 として、絵の奥に凹み（箱）を作り、その中にキャラを立たせる。
+  // マーカーの面は XY、Z がカードから手前に出る向き。箱は -Z（絵の裏側）へ伸ばす。
+  // キャラの上(+Y)は絵の上、顔は手前(+Z)を向く
+  const R = CONFIG.AR_RECESS;
+  const iw = 1 - 2 * R.BORDER;
+  const ih = CONFIG.MARKER_H / CONFIG.MARKER_W - 2 * R.BORDER;
+  const D = R.DEPTH;
+  const recess = makeRecess(iw, ih, D);
+
+  // T ポーズで窓の内側に収まる大きさにして、足を箱の床に置く
+  const t = tPoseSize(vrm);
+  const k = Math.min(iw * R.FIT_W / t.w, ih * R.FIT_H / t.h);
   const holder = new THREE.Group();
-  vrm.scene.scale.setScalar(CONFIG.AR_CHARACTER_HEIGHT / modelHeight(vrm));
+  vrm.scene.scale.setScalar(k);
+  vrm.scene.position.set(0, -ih / 2 - t.minY * k, 0);
+  holder.position.set(0, 0, -D * 0.5);
   holder.add(vrm.scene);
-  // マーカーの面は XY、Z がカードから手前に出る向き。キャラの上(+Y)をカードの外(+Z)に向けて、カードに垂直に立たせる
-  // （顔は絵の下側＝見ている人の側を向く）
-  holder.rotation.x = Math.PI / 2;
-  holder.position.set(0, CONFIG.AR_OFFSET_Y, 0);
+  recess.shadow.position.set(0, -ih / 2 + 0.002, -D * 0.5);
+  recess.shadow.scale.setScalar(Math.min(iw * 0.4, t.w * k * 0.3));
 
   // キャラはマーカーに直接つけず、マーカーの位置を滑らかに追いかける root につける（細かい揺れを抑える）
   const root = new THREE.Group();
   root.visible = false;
+  root.add(recess.group);
   root.add(holder);
   scene.add(root);
 
@@ -69,7 +81,7 @@ function makeStage(scene, vrm, motions) {
       });
       colliderBase.forEach((r, c) => { c.shape.radius = r * ws; });
     }
-    // 重力はキャラの足の向き（カードに垂直に立つので、カメラの下ではなくキャラの下）
+    // 重力はキャラの足の向き（絵の下側。カメラの下ではなくキャラの下）
     holder.getWorldQuaternion(_hq);
     jointBase.forEach((b, j) => { j.settings.gravityDir.copy(b.gravityDir).applyQuaternion(_hq).normalize(); });
   }
@@ -110,6 +122,51 @@ function makeStage(scene, vrm, motions) {
     },
     hide() { root.visible = false; snap = true; fresh = true; },
   };
+}
+
+// 絵の奥の凹み。窓（iw×ih）の外は、色を描かず奥行きだけ書く板で隠す（カメラの映像がそのまま見える）
+function makeRecess(iw, ih, D) {
+  const group = new THREE.Group();
+  const hole = () => {
+    const p = new THREE.Path();
+    p.moveTo(-iw / 2, -ih / 2); p.lineTo(-iw / 2, ih / 2); p.lineTo(iw / 2, ih / 2); p.lineTo(iw / 2, -ih / 2); p.lineTo(-iw / 2, -ih / 2);
+    return p;
+  };
+  const rect = (w, h) => {
+    const s = new THREE.Shape();
+    s.moveTo(-w / 2, -h / 2); s.lineTo(w / 2, -h / 2); s.lineTo(w / 2, h / 2); s.lineTo(-w / 2, h / 2); s.lineTo(-w / 2, -h / 2);
+    s.holes.push(hole());
+    return s;
+  };
+  // 隠す板：ほかのものより先に描く
+  const mask = new THREE.Mesh(new THREE.ShapeGeometry(rect(8, 8)), new THREE.MeshBasicMaterial({ colorWrite: false }));
+  mask.renderOrder = -1;
+  group.add(mask);
+  // 窓のふち（凹みの入り口をはっきりさせる細い枠）
+  const rim = new THREE.Mesh(new THREE.ShapeGeometry(rect(iw + 0.024, ih + 0.024)), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 }));
+  rim.position.z = 0.001;
+  group.add(rim);
+  // 箱の内側（奥・床・天井・左右）。奥ほど明るく、上と横は少し暗くして凹んで見せる
+  const wall = (w, h, color, x, y, z, rx, ry) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ color, roughness: 0.9 }));
+    m.position.set(x, y, z);
+    m.rotation.set(rx, ry, 0);
+    group.add(m);
+  };
+  const H = Math.PI / 2;
+  wall(iw, ih, 0xf4efe9, 0, 0, -D, 0, 0);
+  wall(iw, D, 0xddd3c8, 0, -ih / 2, -D / 2, -H, 0);
+  wall(iw, D, 0xc7bdb2, 0, ih / 2, -D / 2, H, 0);
+  wall(D, ih, 0xe2d9ce, -iw / 2, 0, -D / 2, 0, H);
+  wall(D, ih, 0xe2d9ce, iw / 2, 0, -D / 2, 0, -H);
+  // キャラの足もとの影
+  const shadow = new THREE.Mesh(
+    new THREE.CircleGeometry(1, 32),
+    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.18, depthWrite: false }),
+  );
+  shadow.rotation.x = -H;
+  group.add(shadow);
+  return { group, shadow };
 }
 
 function blink(vrm, t) {

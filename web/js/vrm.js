@@ -83,6 +83,35 @@ export function idle(vrm, t) {
   if (em) em.setValue('blink', (t % 4) > 3.85 ? 1 : 0);
 }
 
+/**
+ * T ポーズのときの大きさ（m）。w は両手の先まで、h は足から頭まで、minY は足の高さ。
+ * 腕を下ろした姿勢はいったん T ポーズ（正規化ボーンの初期姿勢）に戻して測り、終わったら元に戻す
+ */
+export function tPoseSize(vrm) {
+  vrm.scene.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(vrm.scene);
+  const size = { w: box.max.x - box.min.x, h: Math.max(0.1, box.max.y - box.min.y), minY: box.min.y };
+  const h = vrm.humanoid;
+  if (!h?.resetNormalizedPose) return size;
+  const saved = h.getNormalizedPose();
+  h.resetNormalizedPose();
+  h.update();
+  vrm.scene.updateMatrixWorld(true);
+  const at = (side) => {
+    for (const n of [side + 'MiddleDistal', side + 'MiddleIntermediate', side + 'Hand']) {
+      const b = h.getRawBoneNode(n);
+      if (b) return { x: b.getWorldPosition(new THREE.Vector3()).x, tip: n.endsWith('Hand') ? 1.12 : 1.04 };
+    }
+    return null;
+  };
+  const l = at('left'), r = at('right');
+  if (l && r) size.w = Math.max(size.w, Math.abs(l.x - r.x) * Math.max(l.tip, r.tip));
+  h.setNormalizedPose(saved);
+  h.update();
+  vrm.scene.updateMatrixWorld(true);
+  return size;
+}
+
 /** モデルの高さ（m） */
 export function modelHeight(vrm) {
   const box = new THREE.Box3().setFromObject(vrm.scene);
