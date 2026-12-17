@@ -38,22 +38,78 @@ export async function loadVrm(url, onProgress = () => {}) {
   }
 }
 
+/**
+ * 腕を下ろす回転の向き（1 か -1）。VRM0 と VRM1 で正規化ボーンの向きが逆になることがあるので、
+ * 実際に下ろしてみて、手が肩より上に行ったら逆向きにする
+ */
+const flip = (vrm) => vrm.scene.userData.armFlip || 1;
+
 /** T ポーズのままだと不自然なので腕を下ろす */
 function restPose(vrm) {
   const h = vrm.humanoid;
-  const set = (name, x, y, z) => { const b = h?.getNormalizedBoneNode(name); if (b) b.rotation.set(x, y, z); };
-  set('leftUpperArm', 0, 0, -1.2);
-  set('rightUpperArm', 0, 0, 1.2);
-  set('leftLowerArm', 0, -0.2, 0);
-  set('rightLowerArm', 0, 0.2, 0);
+  if (!h) return;
+  const apply = (f) => {
+    const set = (name, x, y, z) => { const b = h.getNormalizedBoneNode(name); if (b) b.rotation.set(x * f, y, z * f); };
+    set('leftUpperArm', 0, 0, -1.2);
+    set('rightUpperArm', 0, 0, 1.2);
+    set('leftLowerArm', 0, -0.2, 0);
+    set('rightLowerArm', 0, 0.2, 0);
+    h.update();
+    vrm.scene.updateMatrixWorld(true);
+  };
+  vrm.scene.userData.armFlip = vrm.meta?.metaVersion === '0' ? -1 : 1;
+  apply(vrm.scene.userData.armFlip);
+  const hand = h.getRawBoneNode('leftHand') || h.getRawBoneNode('leftLowerArm');
+  const shoulder = h.getRawBoneNode('leftUpperArm');
+  if (hand && shoulder) {
+    const hy = hand.getWorldPosition(new THREE.Vector3()).y;
+    const sy = shoulder.getWorldPosition(new THREE.Vector3()).y;
+    if (hy > sy) { vrm.scene.userData.armFlip *= -1; apply(vrm.scene.userData.armFlip); }
+  }
 }
 
-/** 呼吸とまばたきくらいの、ごく軽い待機モーション */
+/** 呼吸・腕の小さな揺れ・まばたきくらいの、軽い待機モーション */
 export function idle(vrm, t) {
-  const chest = vrm.humanoid?.getNormalizedBoneNode('chest') || vrm.humanoid?.getNormalizedBoneNode('spine');
-  if (chest) chest.rotation.x = Math.sin(t * 1.6) * 0.02;
+  const h = vrm.humanoid;
+  const f = flip(vrm);
+  const chest = h?.getNormalizedBoneNode('chest') || h?.getNormalizedBoneNode('spine');
+  if (chest) chest.rotation.x = Math.sin(t * 1.6) * 0.02 * f;
+  const sway = Math.sin(t * 1.6) * 0.03;
+  const la = h?.getNormalizedBoneNode('leftUpperArm');
+  const ra = h?.getNormalizedBoneNode('rightUpperArm');
+  if (la) la.rotation.z = (-1.2 + sway) * f;
+  if (ra) ra.rotation.z = (1.2 - sway) * f;
   const em = vrm.expressionManager;
   if (em) em.setValue('blink', (t % 4) > 3.85 ? 1 : 0);
+}
+
+/**
+ * T ポーズのときの大きさ（m）。w は両手の先まで、h は足から頭まで、minY は足の高さ。
+ * 腕を下ろした姿勢はいったん T ポーズ（正規化ボーンの初期姿勢）に戻して測り、終わったら元に戻す
+ */
+export function tPoseSize(vrm) {
+  vrm.scene.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(vrm.scene);
+  const size = { w: box.max.x - box.min.x, h: Math.max(0.1, box.max.y - box.min.y), minY: box.min.y };
+  const h = vrm.humanoid;
+  if (!h?.resetNormalizedPose) return size;
+  const saved = h.getNormalizedPose();
+  h.resetNormalizedPose();
+  h.update();
+  vrm.scene.updateMatrixWorld(true);
+  const at = (side) => {
+    for (const n of [side + 'MiddleDistal', side + 'MiddleIntermediate', side + 'Hand']) {
+      const b = h.getRawBoneNode(n);
+      if (b) return { x: b.getWorldPosition(new THREE.Vector3()).x, tip: n.endsWith('Hand') ? 1.12 : 1.04 };
+    }
+    return null;
+  };
+  const l = at('left'), r = at('right');
+  if (l && r) size.w = Math.max(size.w, Math.abs(l.x - r.x) * Math.max(l.tip, r.tip));
+  h.setNormalizedPose(saved);
+  h.update();
+  vrm.scene.updateMatrixWorld(true);
+  return size;
 }
 
 /** モデルの高さ（m） */

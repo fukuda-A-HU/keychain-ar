@@ -1,26 +1,194 @@
-// WebAR：キーホルダーの表・裏の絵をカメラで見つけたら、その上にキャラを出す（MindAR + three-vrm）
+// WebAR：キーホルダーの表・裏の絵をカメラで見つけたら、その上にキャラを出す（three-vrm）
+// エンジンは 8th Wall（絵で置いたあと、まわりの空間で位置を保つ）。使えないときは MindAR（絵だけで追う）に切り替える。
+// ?engine=mindar で MindAR、?engine=8thwall で 8th Wall に固定（切り替えない）
 import * as THREE from 'three';
-import { MindARThree } from '../vendor/mind-ar/mindar-image-three.prod.js';
 import { api } from './api.js';
-import { CONFIG, DEMO } from './config.js';
-import { loadVrm, idle, modelHeight } from './vrm.js';
-import { markerUrl } from './markers.js';
+import { CONFIG } from './config.js';
+import { loadVrm, idle, tPoseSize } from './vrm.js';
+import { makeCapture, saveBlob } from './ar-capture.js';
+import { loadMotions, MOTION_CREDIT } from './vrm-motion.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
-const u = params.get('u') || (DEMO ? 'demo' : '');
+const k = params.get('k') || '';
+const forced = params.get('engine');
 const msg = (t) => { $('msg').textContent = t; $('msg').classList.toggle('hidden', !t); };
-$('back').href = './?' + params.toString();
+$('back').href = '/?k=' + encodeURIComponent(k) + '&setup=1';
 
-async function main() {
-  msg('キーホルダーの絵を読み込み中…');
-  const { images, markerKey } = await api.markerImages(u);
-  if (!images.length) throw new Error('マーカーにするキーホルダーの画像がまだありません');
+const XR_SRC = './vendor/8thwall/xr.js';
+const XR_CREDIT = 'Powered by 8th Wall Engine · © 2026 Niantic Spatial, Inc. · XR Engine License Agreement (provided "as is", no warranty)';
+const REC_MAX_SEC = 60;
+const XR_TIMEOUT = 20000;
 
-  const [targetSrc, vrm] = await Promise.all([
-    markerUrl(images, markerKey, (p) => msg('ARの準備中… ' + Math.round(p * 100) + '%（初回だけ時間がかかります）')),
-    api.modelUrl(u).then((url) => loadVrm(url)),
+// キャラと揺れもの（髪・スカートなど）の準備。どちらのエンジンでも同じものを使う
+function makeStage(scene, vrm, motions) {
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8877aa, 1.6));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.4);
+  sun.position.set(0.5, 1, 2);
+  scene.add(sun);
+
+  // マーカーの横幅を 1 として、絵の奥に凹み（箱）を作り、その中にキャラを立たせる。
+  // マーカーの面は XY、Z がカードから手前に出る向き。箱は -Z（絵の裏側）へ伸ばす。
+  // キャラの上(+Y)は絵の上、顔は手前(+Z)を向く
+  const R = CONFIG.AR_RECESS;
+  const iw = 1 - 2 * R.BORDER;
+  const ih = CONFIG.MARKER_H / CONFIG.MARKER_W - 2 * R.BORDER;
+  const D = R.DEPTH;
+  const recess = makeRecess(iw, ih, D);
+
+  // T ポーズで窓の内側に収まる大きさにして、足を箱の床に置く
+  const t = tPoseSize(vrm);
+  const k = Math.min(iw * R.FIT_W / t.w, ih * R.FIT_H / t.h);
+  const holder = new THREE.Group();
+  vrm.scene.scale.setScalar(k);
+  vrm.scene.position.set(0, -ih / 2 - t.minY * k, 0);
+  holder.position.set(0, 0, -D * 0.5);
+  holder.add(vrm.scene);
+  recess.shadow.position.set(0, -ih / 2 + 0.002, -D * 0.5);
+  recess.shadow.scale.setScalar(Math.min(iw * 0.4, t.w * k * 0.3));
+
+  // キャラはマーカーに直接つけず、マーカーの位置を滑らかに追いかける root につける（細かい揺れを抑える）
+  const root = new THREE.Group();
+  root.visible = false;
+  root.add(recess.group);
+  root.add(holder);
+  scene.add(root);
+
+  // 揺れものを AR の世界の大きさに合わせる（戻る力・重力・当たり判定は世界の単位で効くため）。
+  // 計算はキャラ（holder）基準の空間で行い、カードの動きで揺れものが振られないようにする。
+  const springs = vrm.springBoneManager;
+  const jointBase = new Map();
+  const colliderBase = new Map();
+  if (springs) {
+    springs.joints.forEach((j) => jointBase.set(j, {
+      stiffness: j.settings.stiffness, gravityPower: j.settings.gravityPower,
+      hitRadius: j.settings.hitRadius, gravityDir: j.settings.gravityDir.clone(),
+    }));
+    springs.colliders.forEach((c) => { if (typeof c.shape.radius === 'number') colliderBase.set(c, c.shape.radius); });
+  }
+  const _s = new THREE.Vector3(), _hq = new THREE.Quaternion();
+  let springScale = 0;
+  function fitSprings() {
+    if (!springs) return;
+    const ws = vrm.scene.getWorldScale(_s).x;
+    if (Math.abs(ws - springScale) > springScale * 0.02) {
+      springScale = ws;
+      jointBase.forEach((b, j) => {
+        j.settings.stiffness = b.stiffness * ws;
+        j.settings.gravityPower = b.gravityPower * ws;
+        j.settings.hitRadius = b.hitRadius * ws;
+        if (j.center !== holder) j.center = holder;
+      });
+      colliderBase.forEach((r, c) => { c.shape.radius = r * ws; });
+    }
+    // 重力はキャラの足の向き（絵の下側。カメラの下ではなくキャラの下）
+    holder.getWorldQuaternion(_hq);
+    jointBase.forEach((b, j) => { j.settings.gravityDir.copy(b.gravityDir).applyQuaternion(_hq).normalize(); });
+  }
+
+  const clock = new THREE.Clock();
+  let snap = true;
+  let fresh = true; // 置き直した直後（公式モーションをあいさつから始める）
+  return {
+    // 次のフレームでマーカーの位置へ一気に合わせる（見つけた直後・別の面に切り替わったとき）
+    snapNext() { snap = true; },
+    // pose = { p, q, s }（s はマーカーの横幅を 1 とした大きさ）。null ならキャラは動かさない
+    step(pose) {
+      const dt = Math.min(clock.getDelta(), 1 / 30);
+      if (!pose) return;
+      if (snap) {
+        root.position.copy(pose.p); root.quaternion.copy(pose.q); root.scale.copy(pose.s);
+      } else {
+        const a = 1 - Math.exp(-dt * 10);
+        root.position.lerp(pose.p, a); root.quaternion.slerp(pose.q, a); root.scale.lerp(pose.s, a);
+      }
+      root.visible = true;
+      root.updateMatrixWorld(true);
+      fitSprings();
+      if (motions) {
+        if (fresh) { motions.start(); fresh = false; } else motions.update(dt);
+        blink(vrm, clock.elapsedTime);
+      } else {
+        idle(vrm, clock.elapsedTime);
+      }
+      if (snap) {
+        // 見つけた直後は揺れものを今の姿勢から始める（前の位置から引っぱられないように）
+        vrm.update(0);
+        springs?.reset();
+        snap = false;
+      } else {
+        vrm.update(dt);
+      }
+    },
+    hide() { root.visible = false; snap = true; fresh = true; },
+  };
+}
+
+// 絵の奥の凹み。窓（iw×ih）の外は、色を描かず奥行きだけ書く板で隠す（カメラの映像がそのまま見える）
+function makeRecess(iw, ih, D) {
+  const group = new THREE.Group();
+  const hole = () => {
+    const p = new THREE.Path();
+    p.moveTo(-iw / 2, -ih / 2); p.lineTo(-iw / 2, ih / 2); p.lineTo(iw / 2, ih / 2); p.lineTo(iw / 2, -ih / 2); p.lineTo(-iw / 2, -ih / 2);
+    return p;
+  };
+  const rect = (w, h) => {
+    const s = new THREE.Shape();
+    s.moveTo(-w / 2, -h / 2); s.lineTo(w / 2, -h / 2); s.lineTo(w / 2, h / 2); s.lineTo(-w / 2, h / 2); s.lineTo(-w / 2, -h / 2);
+    s.holes.push(hole());
+    return s;
+  };
+  // 隠す板：ほかのものより先に描く
+  const mask = new THREE.Mesh(new THREE.ShapeGeometry(rect(8, 8)), new THREE.MeshBasicMaterial({ colorWrite: false }));
+  mask.renderOrder = -1;
+  group.add(mask);
+  // 窓のふち（凹みの入り口をはっきりさせる細い枠）
+  const rim = new THREE.Mesh(new THREE.ShapeGeometry(rect(iw + 0.024, ih + 0.024)), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 }));
+  rim.position.z = 0.001;
+  group.add(rim);
+  // 箱の内側（奥・床・天井・左右）。奥ほど明るく、上と横は少し暗くして凹んで見せる
+  const wall = (w, h, color, x, y, z, rx, ry) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ color, roughness: 0.9 }));
+    m.position.set(x, y, z);
+    m.rotation.set(rx, ry, 0);
+    group.add(m);
+  };
+  const H = Math.PI / 2;
+  wall(iw, ih, 0xf4efe9, 0, 0, -D, 0, 0);
+  wall(iw, D, 0xddd3c8, 0, -ih / 2, -D / 2, -H, 0);
+  wall(iw, D, 0xc7bdb2, 0, ih / 2, -D / 2, H, 0);
+  wall(D, ih, 0xe2d9ce, -iw / 2, 0, -D / 2, 0, H);
+  wall(D, ih, 0xe2d9ce, iw / 2, 0, -D / 2, 0, -H);
+  // キャラの足もとの影
+  const shadow = new THREE.Mesh(
+    new THREE.CircleGeometry(1, 32),
+    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.18, depthWrite: false }),
+  );
+  shadow.rotation.x = -H;
+  group.add(shadow);
+  return { group, shadow };
+}
+
+function blink(vrm, t) {
+  vrm.expressionManager?.setValue('blink', (t % 4) > 3.85 ? 1 : 0);
+}
+
+// 表記（エンジン・モーション）を画面の下に出す
+function showCredit(id) {
+  $(id).classList.remove('hidden');
+  $('credit').classList.remove('hidden');
+  document.body.classList.add('credit-on');
+}
+
+const progress = (p) => msg('ARの準備中… ' + Math.round(p * 100) + '%（初回だけ時間がかかります）');
+
+// ---- MindAR（絵だけで追う） ----
+async function runMindAR({ images, markerKey, vrmP, motionsP }) {
+  const [{ MindARThree }, { markerUrl }] = await Promise.all([
+    import('../vendor/mind-ar/mindar-image-three.prod.js'),
+    import('./markers.js'),
   ]);
+  const [targetSrc, vrm, motions] = await Promise.all([markerUrl(images, markerKey, progress), vrmP, motionsP]);
 
   const mindar = new MindARThree({
     container: $('arContainer'),
@@ -28,41 +196,321 @@ async function main() {
     maxTrack: 1,
     uiLoading: 'no',
     uiScanning: 'no',
+    // 手ぶれで絵の位置が細かく揺れるのを抑える（OneEuro フィルタを強めに）
+    filterMinCF: 0.0001,
+    filterBeta: 0.001,
+    missTolerance: 10,
   });
   const { renderer, scene, camera } = mindar;
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x8877aa, 1.6));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.4);
-  sun.position.set(0.5, 1, 2);
-  scene.add(sun);
-
-  // マーカーの横幅を 1 として、キャラの大きさと位置を決める
-  const holder = new THREE.Group();
-  const s = CONFIG.AR_CHARACTER_HEIGHT / modelHeight(vrm);
-  vrm.scene.scale.setScalar(s);
-  holder.add(vrm.scene);
-  holder.position.set(0, CONFIG.AR_OFFSET_Y, CONFIG.AR_OFFSET_Z);
-
+  const stage = makeStage(scene, vrm, motions);
+  if (motions) showCredit('creditMotion');
+  setupMotionChips(motions);
+  let target = null; // いま見えているアンカー
   images.forEach((_, i) => {
     const anchor = mindar.addAnchor(i);
-    anchor.onTargetFound = () => { anchor.group.add(holder); msg(''); };
-    anchor.onTargetLost = () => { if (holder.parent === anchor.group) msg('キーホルダーの絵をカメラに映してください'); };
+    anchor.onTargetFound = () => { if (target !== anchor) stage.snapNext(); target = anchor; msg(''); };
+    anchor.onTargetLost = () => {
+      if (target !== anchor) return;
+      target = null;
+      stage.hide();
+      msg('キーホルダーの絵をカメラに映してください');
+    };
   });
 
   msg('カメラを起動しています…');
   await mindar.start();
   msg('キーホルダーの絵をカメラに映してください');
 
-  const clock = new THREE.Clock();
+  // 写真・録画：カメラの映像（video）と、キャラを描いた canvas を重ねる
+  const glCanvas = renderer.domElement;
+  const video = $('arContainer').querySelector('video');
+  const capture = makeCapture({
+    size: () => ({ w: glCanvas.width, h: glCanvas.height }),
+    draw: (ctx, w, h) => {
+      const box = $('arContainer');
+      const sx = w / (box.clientWidth || w), sy = h / (box.clientHeight || h);
+      if (video && video.videoWidth) {
+        const st = video.style;
+        const vw = parseFloat(st.width) || box.clientWidth, vh = parseFloat(st.height) || box.clientHeight;
+        ctx.drawImage(video, (parseFloat(st.left) || 0) * sx, (parseFloat(st.top) || 0) * sy, vw * sx, vh * sy);
+      }
+      ctx.drawImage(glCanvas, 0, 0, w, h);
+    },
+    credits: () => [motions && MOTION_CREDIT],
+  });
+
+  const pose = { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3() };
   renderer.setAnimationLoop(() => {
-    const dt = Math.min(clock.getDelta(), 0.1);
-    idle(vrm, clock.elapsedTime);
-    vrm.update(dt);
+    if (target) {
+      target.group.matrix.decompose(pose.p, pose.q, pose.s);
+      stage.step(pose);
+    } else {
+      stage.step(null);
+    }
     renderer.render(scene, camera);
+    capture.frame();
+  });
+  setupUi({
+    // MindAR は絵が見えている間だけ出すので、置き直す（揺れものも今の姿勢から始め直す）
+    reset: () => stage.snapNext(),
+    capture,
   });
   addEventListener('pagehide', () => { renderer.setAnimationLoop(null); mindar.stop(); });
 }
 
+// ---- 8th Wall（絵で置いて、まわりの空間で位置を保つ） ----
+function loadXR8() {
+  if (window.XR8) return Promise.resolve(window.XR8);
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('8th Wallを読み込めませんでした（時間切れ）')), XR_TIMEOUT);
+    addEventListener('xrloaded', () => { clearTimeout(timer); resolve(window.XR8); }, { once: true });
+    const s = document.createElement('script');
+    s.src = XR_SRC;
+    s.async = true;
+    s.dataset.preloadChunks = 'slam';
+    s.onerror = () => { clearTimeout(timer); reject(new Error('8th Wallを読み込めませんでした')); };
+    document.head.appendChild(s);
+  });
+}
+
+// iPhone は動きのセンサーを使うのにタップでの許可が要る（8th Wall は空間の追跡にセンサーを使う）
+function motionPermission() {
+  const DM = window.DeviceMotionEvent, DO = window.DeviceOrientationEvent;
+  if (!DM || typeof DM.requestPermission !== 'function') return Promise.resolve();
+  const btn = $('start');
+  btn.classList.remove('hidden');
+  msg('');
+  return new Promise((resolve, reject) => {
+    btn.addEventListener('click', () => {
+      btn.classList.add('hidden');
+      // タップの中で直接たずねる（あとからだと iPhone が許可の画面を出さない）
+      Promise.all([DM.requestPermission(), DO?.requestPermission?.() ?? 'granted']).then((r) => {
+        if (r.every((x) => x === 'granted')) resolve();
+        else reject(new Error('動きのセンサーが使えません'));
+      }, reject);
+    }, { once: true });
+  });
+}
+
+async function run8thWall({ images, markerKey, vrmP, motionsP }) {
+  window.THREE = THREE; // 8th Wall の three.js 連携は window.THREE を使う
+  const [XR8, { xrTargets, targetName }] = await Promise.all([loadXR8(), import('./xr-targets.js')]);
+  if (XR8.XrDevice?.isDeviceBrowserCompatible && !XR8.XrDevice.isDeviceBrowserCompatible()) {
+    throw new Error('この端末では8th Wallが使えません');
+  }
+  const [imageTargetData, vrm, motions] = await Promise.all([xrTargets(images, markerKey), vrmP, motionsP]);
+  const names = imageTargetData.map((_, i) => targetName(i));
+
+  const canvas = document.createElement('canvas');
+  canvas.id = 'xrCanvas';
+  $('arContainer').appendChild(canvas);
+  // 大きさは 8th Wall の FullWindowCanvas に任せる（ない版だけ自前で合わせる）。
+  // 見た目の大きさは CSS で画面いっぱいに固定する（three.js が style に画素数を書いて拡大表示になるのを防ぐ）
+  const fullWindow = XR8.FullWindowCanvas?.pipelineModule?.();
+  if (!fullWindow) {
+    const fit = () => {
+      const r = Math.min(devicePixelRatio || 1, 2);
+      canvas.width = Math.round(innerWidth * r);
+      canvas.height = Math.round(innerHeight * r);
+    };
+    fit();
+    addEventListener('resize', fit);
+  }
+  canvas.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+
+  const capture = makeCapture({
+    size: () => ({ w: canvas.width, h: canvas.height }),
+    draw: (ctx, w, h) => ctx.drawImage(canvas, 0, 0, w, h),
+    credits: () => [motions && MOTION_CREDIT, XR_CREDIT],
+  });
+
+  // 絵で置いた位置。絵が見えなくなっても、まわりの空間を手がかりにその場に残す
+  const pose = { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3() };
+  let placed = false;
+  let current = null;
+  let stage = null;
+  const onImage = ({ detail }) => {
+    if (!stage || !names.includes(detail.name)) return;
+    if (current !== detail.name) stage.snapNext();
+    current = detail.name;
+    pose.p.copy(detail.position);
+    pose.q.copy(detail.rotation);
+    // 8th Wall のターゲットは高さが scale、横幅が 0.75×scale（3:4）。マーカーの横幅を 1 に合わせる
+    pose.s.setScalar(detail.scale * 0.75);
+    if (!placed) { placed = true; msg(''); }
+  };
+
+  await new Promise((resolve, reject) => {
+    const module = {
+      name: 'print-keyholder',
+      onStart: () => {
+        const { scene, camera } = XR8.Threejs.xrScene();
+        stage = makeStage(scene, vrm, motions);
+        // 最初のカメラの位置（高さ y は 0 より上にする決まり）
+        camera.position.set(0, 2, 2);
+        XR8.XrController.updateCameraProjectionMatrix({ origin: camera.position, facing: camera.quaternion });
+        msg('キーホルダーの絵をカメラに映してください');
+        resolve();
+      },
+      onUpdate: () => { if (stage) stage.step(placed ? pose : null); },
+      // three.js が描いた直後（同じフレームのうち）に写す
+      onRender: () => capture.frame(),
+      onCameraStatusChange: ({ status }) => {
+        if (status === 'requesting') msg('カメラを起動しています…');
+        if (status === 'failed') {
+          const e = new Error('カメラを起動できませんでした');
+          e.name = 'NotAllowedError';
+          reject(e);
+        }
+      },
+      onException: (e) => reject(e instanceof Error ? e : new Error(String(e))),
+      listeners: [
+        { event: 'reality.imagefound', process: onImage },
+        { event: 'reality.imageupdated', process: onImage },
+      ],
+    };
+    XR8.XrController.configure({ imageTargetData, disableWorldTracking: false, scale: 'responsive' });
+    XR8.addCameraPipelineModules([
+      ...(fullWindow ? [fullWindow] : []),     // キャンバスを画面いっぱいの画素数に保つ
+      XR8.GlTextureRenderer.pipelineModule(), // カメラの映像を描く
+      XR8.Threejs.pipelineModule(),           // three.js のシーンを作って描く
+      XR8.XrController.pipelineModule(),      // まわりの空間の追跡（SLAM）と画像ターゲット
+      module,
+    ]);
+    motionPermission().then(() => {
+      msg('カメラを起動しています…');
+      XR8.run({ canvas });
+    }, reject);
+  });
+  showCredit('creditXr');
+  if (motions) showCredit('creditMotion');
+  setupMotionChips(motions);
+  setupUi({
+    // キャラを消して、もう一度絵から置き直す（空間の基準も今のカメラの位置で取り直す）
+    reset: () => {
+      placed = false;
+      current = null;
+      stage.hide();
+      XR8.XrController.recenter();
+      msg('キーホルダーの絵をカメラに映してください');
+    },
+    capture,
+  });
+  addEventListener('pagehide', () => XR8.stop());
+}
+
+// リセット・写真・録画のボタン（AR が始まってから出す）
+// モーションの切り替えボタン（モーションが読めたときだけ出す）
+function setupMotionChips(motions) {
+  if (!motions) return;
+  const box = $('motions');
+  box.classList.remove('hidden');
+  document.body.classList.add('motions-on');
+  box.addEventListener('click', (e) => {
+    const chip = e.target.closest('.chip');
+    if (!chip) return;
+    motions.choose(chip.dataset.m);
+    for (const c of box.querySelectorAll('.chip')) c.classList.toggle('on', c === chip);
+  });
+}
+
+function setupUi({ reset, capture, credits }) {
+  const tools = $('tools'), recBtn = $('rec'), recTime = $('recTime');
+  $('reset').classList.remove('hidden');
+  tools.classList.remove('hidden');
+  if (!capture.canRecord()) recBtn.classList.add('hidden');
+  $('reset').addEventListener('click', () => { if (!capture.recording()) reset(); });
+
+  let shown = null; // いま確認画面に出している { blob, url }
+  const stamp = () => {
+    const d = new Date(), p = (n) => String(n).padStart(2, '0');
+    return 'keyholder-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
+  };
+  function showPreview(blob) {
+    if (!blob) { msg('うまく撮れませんでした。もう一度お試しください'); return; }
+    const url = URL.createObjectURL(blob);
+    shown = { blob, url, name: stamp() };
+    const box = $('pvBox');
+    box.textContent = '';
+    if (blob.type.startsWith('video/')) {
+      const v = document.createElement('video');
+      Object.assign(v, { src: url, controls: true, loop: true, muted: true, playsInline: true, autoplay: true });
+      box.appendChild(v);
+    } else {
+      const img = document.createElement('img');
+      img.src = url;
+      img.alt = '撮った写真';
+      box.appendChild(img);
+    }
+    $('preview').classList.remove('hidden');
+  }
+  $('pvClose').addEventListener('click', () => {
+    $('preview').classList.add('hidden');
+    $('pvBox').textContent = '';
+    if (shown) URL.revokeObjectURL(shown.url);
+    shown = null;
+  });
+  $('pvSave').addEventListener('click', () => { if (shown) saveBlob(shown.blob, shown.name); });
+
+  $('shot').addEventListener('click', async () => {
+    if (capture.recording()) return;
+    showPreview(await capture.photo());
+  });
+
+  let timer = null;
+  async function stopRec() {
+    clearInterval(timer);
+    recBtn.classList.remove('on');
+    recBtn.setAttribute('aria-label', '録画する');
+    recTime.classList.add('hidden');
+    showPreview(await capture.stopRec());
+  }
+  recBtn.addEventListener('click', () => {
+    if (capture.recording()) return stopRec();
+    try { capture.startRec(); } catch (e) { console.error(e); msg('この端末では録画できません'); return; }
+    recBtn.classList.add('on');
+    recBtn.setAttribute('aria-label', '録画を止める');
+    const t0 = Date.now();
+    recTime.textContent = '0:00';
+    recTime.classList.remove('hidden');
+    timer = setInterval(() => {
+      const sec = Math.floor((Date.now() - t0) / 1000);
+      recTime.textContent = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+      if (sec >= REC_MAX_SEC) stopRec();
+    }, 250);
+  });
+}
+
+function stop8thWall() {
+  try { window.XR8?.stop(); window.XR8?.clearCameraPipelineModules(); } catch {}
+  $('xrCanvas')?.remove();
+}
+
+async function main() {
+  msg('キーホルダーの絵を読み込み中…');
+  const { images, markerKey } = await api.markerImages(k);
+  if (!images.length) throw new Error('ARの目印がまだ登録されていません');
+  const vrmP = api.modelUrl(k).then((url) => loadVrm(url));
+  vrmP.catch(() => {}); // 失敗はそれぞれのエンジンの中で受け取る
+  // 公式モーションは読めなければ待機の動きのまま（null）
+  const motionsP = vrmP.then((vrm) => loadMotions(vrm), () => null);
+  const ctx = { images, markerKey, vrmP, motionsP };
+
+  if (forced === 'mindar') return runMindAR(ctx);
+  if (forced === '8thwall') return run8thWall(ctx);
+  try {
+    await run8thWall(ctx);
+  } catch (e) {
+    // カメラを断られたとき・キャラを読めないときは、切り替えても同じなのでそのまま伝える
+    if (e.name === 'NotAllowedError' || e.code) throw e;
+    console.warn('8th Wall が使えないので MindAR に切り替えます', e);
+    stop8thWall();
+    await runMindAR(ctx);
+  }
+}
+
 main().catch((e) => {
   console.error(e);
-  msg(e.code === 'forbidden' ? '持ち主の承認がないため表示できません' : (e.name === 'NotAllowedError' ? 'カメラの使用を許可してください' : e.message));
+  $('start').classList.add('hidden'); // 表示できないときは「ARをはじめる」を出さない
+  msg(e.code === 'forbidden' ? 'いまは持ち主がARをお休みしています' : (e.name === 'NotAllowedError' ? 'カメラの使用を許可してください' : e.message));
 });

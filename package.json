@@ -1,14 +1,23 @@
 {
-  "name": "keychain-ar",
+  "name": "print-keyholder",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "serve": "node scripts/serve.mjs"
+    "serve": "node scripts/serve.mjs",
+    "dev": "npm run build && wrangler dev --local-upstream localhost:8787",
+    "db:migrate": "wrangler d1 migrations apply print-keyholder --remote",
+    "deploy": "npm run build && wrangler deploy"
   },
   "dependencies": {
+    "@8thwall/engine-binary": "1.0.0",
     "@pixiv/three-vrm": "3.6.1",
+    "@pixiv/three-vrm-animation": "3.6.1",
     "mind-ar": "1.2.5",
+    "qrcode-generator": "2.0.4",
     "three": "0.160.1"
+  },
+  "devDependencies": {
+    "wrangler": "4.173.1"
   }
 }

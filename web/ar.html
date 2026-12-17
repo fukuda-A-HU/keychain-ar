@@ -9,7 +9,8 @@
 { "imports": {
   "three": "./vendor/three/three.module.js",
   "three/addons/": "./vendor/three/addons/",
-  "@pixiv/three-vrm": "./vendor/three-vrm/three-vrm.module.min.js"
+  "@pixiv/three-vrm": "./vendor/three-vrm/three-vrm.module.min.js",
+  "@pixiv/three-vrm-animation": "./vendor/three-vrm-animation/three-vrm-animation.module.min.js"
 } }
 </script>
 </head>
@@ -17,6 +18,37 @@
 <div id="arContainer"></div>
 <div class="bar">
   <a class="pill" id="back" href="./">← もどる</a>
+  <button class="pill hidden" id="reset" type="button">↺ リセット</button>
+</div>
+<div class="credit hidden" id="credit">
+  <div class="hidden" id="creditMotion">キャラクターアニメーション: ピクシブ株式会社 VRoidプロジェクト</div>
+  <div class="hidden" id="creditXr">Powered by 8th Wall Engine. This product includes the XR Engine software developed by Niantic Spatial, Inc.
+  Copyright © 2026 Niantic Spatial, Inc. All rights reserved. Used under the
+  <a href="vendor/8thwall/LICENSE.txt" target="_blank" rel="noopener">XR Engine License Agreement</a>,
+  which provides the software "as is" and disclaims all warranties (Section 4).</div>
+</div>
+<button class="btn btn-primary hidden" id="start" type="button">ARをはじめる</button>
+<div class="motions hidden" id="motions" role="group" aria-label="モーション">
+  <button class="chip on" type="button" data-m="auto">おまかせ</button>
+  <button class="chip" type="button" data-m="m02">あいさつ</button>
+  <button class="chip" type="button" data-m="m01">全身を見せる</button>
+  <button class="chip" type="button" data-m="m03">ピース</button>
+  <button class="chip" type="button" data-m="m04">バーン</button>
+  <button class="chip" type="button" data-m="m05">くるっと回る</button>
+  <button class="chip" type="button" data-m="m06">モデル立ち</button>
+  <button class="chip" type="button" data-m="m07">スクワット</button>
+</div>
+<div class="tools hidden" id="tools">
+  <button class="shot" id="shot" type="button" aria-label="写真を撮る"></button>
+  <button class="rec" id="rec" type="button" aria-label="録画する"><span></span></button>
+  <span class="rectime hidden" id="recTime">0:00</span>
+</div>
+<div class="preview hidden" id="preview">
+  <div class="pvbox" id="pvBox"></div>
+  <div class="pvbar">
+    <button class="btn btn-ghost" id="pvClose" type="button">閉じる</button>
+    <button class="btn btn-primary" id="pvSave" type="button">保存する</button>
+  </div>
 </div>
 <div class="msg" id="msg">準備しています…</div>
 <script type="module" src="js/ar.js"></script>

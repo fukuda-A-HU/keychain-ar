@@ -1,5 +1,5 @@
-// IndexedDB の小さなラッパー（VRM や AR マーカーのキャッシュ、デモ用のファイル置き場）
-const DB = 'keychain-ar';
+// IndexedDB の小さなラッパー（AR マーカーのキャッシュ）
+const DB = 'print-keyholder';
 let dbp;
 function db() {
   dbp ||= new Promise((resolve, reject) => {
@@ -30,20 +30,10 @@ export function randomId(n = 24) {
   return Array.from(a, (b) => c[b % 62]).join('');
 }
 
-/** この端末の「見る人ID」（持ち主に名前などは伝わらない） */
-export function viewerId() {
-  let v = localStorage.getItem('kar_vid');
-  if (!v) { v = randomId(32); localStorage.setItem('kar_vid', v); }
-  return v;
+/** ログイン中か（サーバーが付ける目印のクッキー pk_in=1。本物のログイン情報は HttpOnly で見えない） */
+export function loggedIn() {
+  return /(?:^|;\s*)pk_in=1(?:;|$)/.test(document.cookie);
 }
-
-/** ログイン後に GAS から #sid=... で戻ってきたら保存する */
-export function sessionId() {
-  const m = location.hash.match(/sid=([^&]+)/);
-  if (m) {
-    localStorage.setItem('kar_sid', decodeURIComponent(m[1]));
-    history.replaceState(null, '', location.pathname + location.search);
-  }
-  return localStorage.getItem('kar_sid') || '';
+export function clearSession() {
+  document.cookie = 'pk_in=; Path=/; Max-Age=0; Secure; SameSite=Lax';
 }
-export function clearSession() { localStorage.removeItem('kar_sid'); }
