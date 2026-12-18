@@ -123,20 +123,29 @@ export function makeScenes({ camera, figW, hemi, sun, skip = new Set() }) {
   const fx = {};
 // E 白いスタジオ
 {const g=new THREE.Group();const col=0xf4f2f7;
- const under=new THREE.Mesh(new THREE.PlaneGeometry(6,6),new THREE.MeshBasicMaterial({color:0xe9e6ef}));under.rotation.x=-Math.PI/2;under.position.set(0,fy-.9,Z);g.add(under);
+ // 鏡の下の板（鏡を描いている最中に別の鏡から見たときの床）。窓より手前に出ないよう箱の中だけ
+ const under=new THREE.Mesh(new THREE.PlaneGeometry(iw,D),new THREE.MeshBasicMaterial({color:0xe9e6ef}));under.rotation.x=-Math.PI/2;under.position.set(0,fy-.004,-D/2);g.add(under);
 
  const fl=new THREE.Mesh(new THREE.PlaneGeometry(iw,D),new THREE.ShaderMaterial({transparent:true,depthWrite:true,uniforms:{c:{value:new THREE.Color(col)}},
   vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader:'uniform vec3 c;varying vec2 v;void main(){float a=.22+.5*pow(1.-v.y,1.6);float hl=exp(-pow((v.y-.62)*9.,2.))*.12;gl_FragColor=vec4(c+hl,a+hl);}'}));
  fl.rotation.x=-Math.PI/2;fl.position.set(0,fy,-D/2);fl.renderOrder=2;g.add(fl);
- // 床への映り込み：キャラの写しは作らず、床の下から見た絵を鏡として描く（この背景が見えている間だけ描く）
- if(!skip.has('mirror')){const rs=Math.min(512,Math.round(innerWidth*Math.min(devicePixelRatio,2)/2));
-  const mir=new Reflector(new THREE.PlaneGeometry(iw,D),{textureWidth:rs,textureHeight:rs,clipBias:.003,color:0xb8b8c0,multisample:0});
-  // 3Dで見るは視点に合わせて左右非対称の画角にしている。Reflector は鏡の中のカメラの左右を反転させるのに画角はそのまま写すため、
-  // 左右のずれが逆向きになって映り込みが横にずれたり消えたりする。鏡を描く間だけ左右のずれ（elements[8]）を反転して渡す
-  {const ob=mir.onBeforeRender;mir.onBeforeRender=function(r,s,c,...a){const e=c.projectionMatrix.elements,k=e[8];e[8]=-k;try{ob.call(this,r,s,c,...a)}finally{e[8]=k}}}
-  const rt=mir.getRenderTarget();rt.texture.type=THREE.UnsignedByteType;
-  mir.rotation.x=-Math.PI/2;mir.position.set(0,fy-.0015,-D/2);mir.renderOrder=1;g.add(mir);}
+ // 床と左右・奥の壁を鏡にする（キャラの写しは作らず、鏡の向こうから見た絵を描く。この背景が見えている間だけ描く）
+ if(!skip.has('mirror')){const rs=Math.min(512,Math.round(innerWidth*Math.min(devicePixelRatio,2)/2)),rw=Math.round(rs*.75);
+  // 鏡を描いている間はほかの鏡を隠す（鏡どうしで映し合うと描く回数が何倍にもなるため。隠した鏡の後ろの壁や板が代わりに映る）
+  const mirs=[];let busy=false;
+  const mk=(w,h,size,place)=>{
+   const mir=new Reflector(new THREE.PlaneGeometry(w,h),{textureWidth:size,textureHeight:size,clipBias:.003,color:0xb8b8c0,multisample:0});
+   // 3Dで見るは視点に合わせて左右非対称の画角にしている。Reflector は鏡の中のカメラの左右を反転させるのに画角はそのまま写すため、
+   // 左右のずれが逆向きになって映り込みが横にずれたり消えたりする。鏡を描く間だけ左右のずれ（elements[8]）を反転して渡す（床・左右・奥のどれも同じ）
+   const ob=mir.onBeforeRender;mir.onBeforeRender=function(r,s,c,...a){if(busy)return;busy=true;const hid=mirs.filter(o=>o!==mir&&o.visible);hid.forEach(o=>{o.visible=false});
+    const e=c.projectionMatrix.elements,k=e[8];e[8]=-k;try{ob.call(this,r,s,c,...a)}finally{e[8]=k;hid.forEach(o=>{o.visible=true});busy=false}};
+   const rt=mir.getRenderTarget();rt.texture.type=THREE.UnsignedByteType;place(mir);mir.renderOrder=1;g.add(mir);mirs.push(mir);return mir};
+  const o=.0015;
+  mk(iw,D,rs,m=>{m.rotation.x=-Math.PI/2;m.position.set(0,fy-o,-D/2)});
+  mk(iw,ih,rs,m=>{m.position.set(0,0,-D+o)});
+  mk(D,ih,rw,m=>{m.rotation.y=Math.PI/2;m.position.set(-iw/2+o,0,-D/2)});
+  mk(D,ih,rw,m=>{m.rotation.y=-Math.PI/2;m.position.set(iw/2-o,0,-D/2)});}
  const sh=contactShadow(.22);sh.renderOrder=3;g.add(sh);
  fx.e={g,back:[0xffffff,0xe4e0ec],wall:col,lift:0,floor:false,light:[0xffffff,0xd9d3e6,1.15,0xffffff,1.1],
   tick:()=>{}};}

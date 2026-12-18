@@ -566,16 +566,86 @@ async function runWindow({ vrmP, motionsP }) {
     return el;
   })() : null;
   let lostShown = false;
+
+  // 指での操作：1本指で引くと少し回り込んで見え（頭に追従と同じ動き）、離すとばねのように戻る。2本指で広げる・縮めるとズーム
+  const PX_M = MM_PER_PX / 1000;
+  const off = new THREE.Vector2(), offV = new THREE.Vector2(); // 目のずれ（m）とその速さ
+  const OFF_X = 0.16, OFF_Y = 0.12, GAIN = 0.3; // 画面の横幅ぶん引くと 0.3m 回り込む（上限あり）
+  const view = { z: 1, ax: 0, ay: 0 }; // ズームの倍率と、画面のどこを中心に見ているか（m）
+  const pts = new Map();
+  let drag = null, pinch = null;
+  const toM = (e) => ({ x: (e.clientX - innerWidth / 2) * PX_M, y: (innerHeight / 2 - e.clientY) * PX_M });
+  const clampView = () => {
+    const { w, h } = screen();
+    view.z = Math.min(3, Math.max(1, view.z));
+    const mx = w / 2 - w / (2 * view.z), my = h / 2 - h / (2 * view.z);
+    view.ax = Math.min(mx, Math.max(-mx, view.ax));
+    view.ay = Math.min(my, Math.max(-my, view.ay));
+  };
+  function startDrag(e) {
+    drag = { x: e.clientX + off.x * innerWidth / GAIN, y: e.clientY - off.y * innerWidth / GAIN };
+    offV.set(0, 0);
+  }
+  function startPinch() {
+    const [a, b] = [...pts.values()];
+    const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const m = toM({ clientX: mid.x, clientY: mid.y });
+    pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: view.z, sx: view.ax + m.x / view.z, sy: view.ay + m.y / view.z };
+  }
+  canvas.addEventListener('pointerdown', (e) => {
+    canvas.setPointerCapture?.(e.pointerId);
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 1) startDrag(e);
+    else if (pts.size === 2) { drag = null; startPinch(); }
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && pts.size >= 2) {
+      const [a, b] = [...pts.values()];
+      const m = toM({ clientX: (a.x + b.x) / 2, clientY: (a.y + b.y) / 2 });
+      view.z = pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d;
+      clampView();
+      view.ax = pinch.sx - m.x / view.z;
+      view.ay = pinch.sy - m.y / view.z;
+      clampView();
+    } else if (drag) {
+      off.set(
+        Math.min(OFF_X, Math.max(-OFF_X, -(e.clientX - drag.x) / innerWidth * GAIN)),
+        Math.min(OFF_Y, Math.max(-OFF_Y, (e.clientY - drag.y) / innerWidth * GAIN)),
+      );
+    }
+  });
+  const lift = (e) => {
+    if (!pts.delete(e.pointerId)) return;
+    pinch = null;
+    if (pts.size === 1) startDrag({ clientX: [...pts.values()][0].x, clientY: [...pts.values()][0].y });
+    else if (pts.size === 0) drag = null;
+  };
+  canvas.addEventListener('pointerup', lift);
+  canvas.addEventListener('pointercancel', lift);
+  // 離したあとは少し行き過ぎてから戻る（にゅんっと）
+  function springBack(dt) {
+    if (drag || pinch) return;
+    const K = 160, C = 9, n = 4, h = dt / n;
+    for (let i = 0; i < n; i++) {
+      offV.x += (-K * off.x - C * offV.x) * h; offV.y += (-K * off.y - C * offV.y) * h;
+      off.x += offV.x * h; off.y += offV.y * h;
+    }
+    if (off.lengthSq() < 1e-10 && offV.lengthSq() < 1e-8) { off.set(0, 0); offV.set(0, 0); }
+  }
+
   function project() {
     const { w, h } = screen();
-    const n = camera.near, f = camera.far, z = Math.max(eye.z, 0.05);
-    camera.position.copy(eye);
+    const n = camera.near, f = camera.far;
+    const ex = eye.x + off.x, ey = eye.y + off.y, z = Math.max(eye.z, 0.05);
+    camera.position.set(ex, ey, z);
     camera.quaternion.identity();
     camera.updateMatrixWorld(true);
-    camera.projectionMatrix.makePerspective(
-      (-w / 2 - eye.x) * n / z, (w / 2 - eye.x) * n / z,
-      (h / 2 - eye.y) * n / z, (-h / 2 - eye.y) * n / z, n, f,
-    );
+    // ズーム中は画面の一部（view の中心から 1/倍率 の範囲）を画面いっぱいに広げて描く
+    const l = view.ax - w / (2 * view.z), r = view.ax + w / (2 * view.z);
+    const b = view.ay - h / (2 * view.z), t = view.ay + h / (2 * view.z);
+    camera.projectionMatrix.makePerspective((l - ex) * n / z, (r - ex) * n / z, (t - ey) * n / z, (b - ey) * n / z, n, f);
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   }
 
@@ -612,13 +682,14 @@ async function runWindow({ vrmP, motionsP }) {
     }
     home.set(0, 0, 0.35);
     eye.lerp(target ? new THREE.Vector3(target.x, target.y, Math.min(0.9, Math.max(0.12, target.z))) : home, 1 - Math.exp(-dt * (target ? 14 : 3)));
+    springBack(dt);
     project();
     stage.step(pose);
     fitOutline();
     renderer.render(scene, camera);
     if (dbg) dbg.textContent = `${fps.toFixed(0)} fps 細かさ ${ratio.toFixed(2)} 顔の検出 ${detMs.toFixed(1)} ms\n目 x ${(eye.x * 100).toFixed(1)} y ${(eye.y * 100).toFixed(1)} z ${(eye.z * 100).toFixed(1)} cm\n顔 ${target ? 'あり' : 'なし'}${flip ? ' 左右反転' : ''}`;
   });
-  setupUi({ reset: () => stage.snapNext() });
+  setupUi({ reset: () => { view.z = 1; view.ax = 0; view.ay = 0; stage.snapNext(); } });
   addEventListener('pagehide', () => { renderer.setAnimationLoop(null); face?.stop(); });
 }
 
