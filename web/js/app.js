@@ -55,7 +55,8 @@ const ICON_PEN = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24
 const ICON_BACK = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>';
 const ICON_CAM = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
 /** 公開プロフィールと同じ正方形の大きな写真（写真がなければ名前の1文字目） */
-const heroImg = (url, name, empty = '') => (url ? `<img src="${h(url)}" alt="">` : `<div class="hero-empty">${h(Array.from(name || '')[0] || empty)}</div>`);
+// プロフィールの画像は、白い地に角の丸い穴を開けた窓に入れる（3Dで見るの額縁と同じ見せ方）
+const heroImg = (url, name, empty = '') => `<div class="hero-win">${url ? `<img src="${h(url)}" alt="">` : `<div class="hero-empty">${h(Array.from(name || '')[0] || empty)}</div>`}</div>`;
 const ICON_CLOCK = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
 const ICON_CHEV = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
 
@@ -768,6 +769,28 @@ function leftRatio(isoUntil) {
   return Math.max(0, Math.min(1, ms / SHARE_MS));
 }
 
+// 確認の画面（画面の中央）。「見せる」で true、キャンセル・背景・Esc で false
+function confirmBox({ title, points, ok, cancel = 'キャンセル', icon = '' }) {
+  return new Promise((resolve) => {
+    const back = document.createElement('div');
+    back.className = 'dlg-back';
+    back.innerHTML = `<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
+      ${icon ? `<div class="dlg-ico">${icon}</div>` : ''}<h2 id="dlgTitle">${h(title)}</h2>
+      <ul class="dlg-pts">${points.map((p) => `<li>${h(p)}</li>`).join('')}</ul>
+      <button class="btn btn-primary" type="button" data-a="ok">${h(ok)}</button>
+      <button class="link-btn dlg-cancel" type="button" data-a="no">${h(cancel)}</button></div>`;
+    const done = (v) => { removeEventListener('keydown', onKey); back.remove(); resolve(v); };
+    const onKey = (e) => { if (e.key === 'Escape') done(false); };
+    back.addEventListener('click', (e) => {
+      const a = e.target.closest('[data-a]')?.dataset.a;
+      if (a) done(a === 'ok'); else if (e.target === back) done(false);
+    });
+    addEventListener('keydown', onKey);
+    document.body.appendChild(back);
+    back.querySelector('[data-a="ok"]').focus();
+  });
+}
+
 function toast(msg) {
   document.querySelector('.toast')?.remove();
   const t = document.createElement('div');
@@ -812,9 +835,18 @@ function ownerScreen(kc, count) {
   const setAr = (m, btn, msg) => busy(btn, async () => {
     const r = await api.arSet(kc.keychainId, m);
     ownerScreen(r.keychain, count);
-    toast(msg);
+    if (msg) toast(msg);
   });
-  on('#share', (e) => setAr('12h', e.currentTarget, 'これから12時間、みんなにキャラを見せます。いつでも取り消せます。'));
+  on('#share', async (e) => {
+    const btn = e.currentTarget;
+    const yes = await confirmBox({
+      icon: ICON_CLOCK,
+      title: '12時間、みんなにキャラを見せますか？',
+      points: ['キーホルダーにタッチした人が、キャラをARと3Dで見られます', '12時間たつと、自動で見せるのをやめます', 'いつでも取り消せます'],
+      ok: '見せる',
+    });
+    if (yes) setAr('12h', btn, '');
+  });
   on('#stop', (e) => setAr('off', e.currentTarget, 'キャラを見せるのをやめました。'));
   if (arOn) {
     const tick = setInterval(() => {
@@ -852,7 +884,7 @@ function othersScreen(t) {
       <p class="muted">持ち主がプロフィールを入れると見られるようになります。</p></section>
       <button class="link-btn center" id="owner">持ち主の方はログイン</button>`) || on('#owner', ownerLogin);
   }
-  show(`<div class="hero">${p.thumbUrl ? `<img src="${h(p.thumbUrl)}" alt="">` : `<div class="hero-empty">${h(Array.from(p.name)[0] || '')}</div>`}</div>
+  show(`<div class="hero">${heroImg(p.thumbUrl, p.name)}</div>
     <div class="profile">
       <div class="pname">${h(p.name)}</div>
       ${p.comment ? `<p class="pcomment">${h(p.comment)}</p>` : ''}
