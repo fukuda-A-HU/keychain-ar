@@ -17,7 +17,7 @@ export async function startFaceTrack({ screen, flip = false }) {
   document.body.appendChild(video);
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: false,
-    video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+    video: { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 30, max: 30 } },
   });
   video.srcObject = stream;
   await video.play().catch(() => {});

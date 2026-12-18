@@ -79,6 +79,7 @@ function bakeCloud(cs) {
 // camera: AR のカメラ（雪の向き・粒の大きさに使う）
 // figW: T ポーズのキャラの横幅（見本の単位）
 export function makeScenes({ camera, figW, hemi, sun, skip = new Set() }) {
+  let pixRatio = () => devicePixelRatio;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const W = 0.75, H = 1.0, B = 0.045, iw = W - 2 * B, ih = H - 2 * B, D = 0.75, floorY = -ih / 2, fy = floorY, Z = -D * 0.5;
   const R0 = Math.min(iw * 0.42, figW * 0.55);
@@ -385,9 +386,11 @@ const RIDGE='float ridge(float x,float s,float h){return h+.08*sin(x*1.3+s)+.05*
       Object.values(fx).forEach((f) => { f.init?.(); f.g.visible = true; });
       room.visible = true;
     },
+    // 粒の大きさを、実際に描いている細かさに合わせる（描画を粗くしたときに粒が大きくならないように）
+    useRenderer(r) { pixRatio = () => r.getPixelRatio(); },
     tick(t) {
       if (!cur) return;
-      PS.value = (innerHeight * devicePixelRatio) * 0.5 * camera.projectionMatrix.elements[5] * 0.004 / W;
+      PS.value = (innerHeight * pixRatio()) * 0.5 * camera.projectionMatrix.elements[5] * 0.004 / W;
       cur.tick(reduce ? 1.5 : t);
     },
   };
