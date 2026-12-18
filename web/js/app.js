@@ -768,8 +768,7 @@ function ownerScreen(kc, count) {
   if (!kc.character) todo.push('<button class="btn btn-ghost btn-small" id="doChara">キャラを選ぶ</button>');
   const row = (id, label, sub = '', img = '', cls = '') => `<button class="mi${cls}" id="${id}" type="button">${img}<span class="ml">${h(label)}${sub ? `<small>${h(sub)}</small>` : ''}</span>${cls ? '' : ICON_CHEV}</button>`;
   show(`<div class="hero">${heroImg(kc.thumbUrl, kc.name, '？')}
-      <div class="hero-top"><span class="chip dark">${h(kc.number)}${kc.isDemo ? '（デモ）' : ''}</span>
-        <a class="chip" href="/">${count > 1 ? `ほかのキーホルダー（${count - 1}個）` : '自分のキーホルダー'}${ICON_CHEV}</a></div></div>
+</div>
     <div class="profile">
       <div class="phead"><div class="pname">${h(kc.name || '（名前なし）')}</div><button class="edit-btn" id="edit" type="button">${ICON_PEN}編集</button></div>
       ${kc.comment ? `<p class="pcomment">${h(kc.comment)}</p>` : ''}
@@ -777,10 +776,10 @@ function ownerScreen(kc, count) {
       <div class="osec">持ち主だけに見えています</div>
       <section class="opanel${arOn ? ' on' : ''}">
         <div class="row">
-          <div class="grow"><div class="big-s">ARを見せる</div><p class="muted small">オンの間、タッチした人に「ARでキャラを見る」が出ます。</p></div>
-          <button class="switch${arOn ? ' on' : ''}" id="toggle" role="switch" aria-checked="${arOn}" aria-label="ARを見せる" ${todo.length ? 'disabled' : ''}><span></span></button>
+          <div class="grow"><div class="big-s">キャラを見せる</div><p class="muted small">オンの間は、タッチした人に「ARでキャラを見る」と「3Dで見る」のボタンが出ます。</p></div>
+          <button class="switch${arOn ? ' on' : ''}" id="toggle" role="switch" aria-checked="${arOn}" aria-label="キャラを見せる" ${todo.length ? 'disabled' : ''}><span></span></button>
         </div>
-        ${todo.length ? `<p class="muted small">ARを見せるには、先にこれを済ませてください。</p><div class="row wrap todo">${todo.join('')}</div>` : `
+        ${todo.length ? `<p class="muted small">キャラを見せるには、先にこれを済ませてください。</p><div class="row wrap todo">${todo.join('')}</div>` : `
         <div class="seg" role="group" aria-label="見せる時間">
           <button data-m="30">30分</button><button data-m="60">1時間</button><button data-m="today">今日いっぱい</button>
         </div>
@@ -793,10 +792,12 @@ function ownerScreen(kc, count) {
         ${kc.vroidLinked ? row('unlink', 'VRoid Hubの連携を外す', kc.vroidName || '', '', ' danger') : ''}
       </div>
       <p class="err"></p>
+      <div class="kfoot">キーホルダー番号 ${h(kc.number)}${kc.isDemo ? '（デモ）' : ''}<br>
+        <a href="/">${count > 1 ? `ほかのキーホルダー（${count - 1}個）を見る` : '自分のキーホルダーを見る'}${ICON_CHEV}</a></div>
     </div>
     <div class="bottom">
-      ${kc.character && kc.hasFront ? `<a class="ar-btn" href="ar.html?k=${h(kc.keychainId)}">${ICON_CUBE}ARで自分のキャラを見る</a>
-      <a class="ar-btn ar-btn-sub" href="ar.html?k=${h(kc.keychainId)}&engine=window">3Dで見る</a>` : ''}
+      ${kc.character && kc.hasFront ? `<div class="ar-pair"><a class="ar-btn" href="ar.html?k=${h(kc.keychainId)}">${ICON_CUBE}ARで自分のキャラを見る</a>
+      <a class="ar-btn ar-btn-sub" href="ar.html?k=${h(kc.keychainId)}&engine=window">3Dで見る</a></div>` : ''}
       <button class="link-btn" id="logout">ログアウト</button>
     </div>`, { full: true });
   let mode = sessionStorage.getItem('pk_armode') || '60';
@@ -851,8 +852,8 @@ function othersScreen(t) {
       <div class="plinks">${p.links.map((l) => plink(l, 'noopener noreferrer nofollow')).join('')}</div>
     </div>
     <div class="bottom">
-      ${t.ar ? `<a class="ar-btn" id="arGo" href="ar.html?k=${h(K)}">${ICON_CUBE}ARでキャラを見る</a>
-      <a class="ar-btn ar-btn-sub" id="view3d" href="ar.html?k=${h(K)}&engine=window">3Dで見る</a>`
+      ${t.ar ? `<div class="ar-pair"><a class="ar-btn" id="arGo" href="ar.html?k=${h(K)}">${ICON_CUBE}ARでキャラを見る</a>
+      <a class="ar-btn ar-btn-sub" id="view3d" href="ar.html?k=${h(K)}&engine=window">3Dで見る</a></div>`
     : `<div class="ar-off">${ICON_CUBE}<span>持ち主に許可をもらうとARでキャラクターを表示できます</span></div>`}
       <button class="link-btn" id="owner">持ち主の方はログイン</button>
     </div>
