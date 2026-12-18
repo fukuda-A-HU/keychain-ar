@@ -714,7 +714,8 @@ function ownerScreen(kc, count) {
       <p class="err"></p>
     </div>
     <div class="bottom">
-      ${kc.character && kc.hasFront ? `<a class="ar-btn" href="ar.html?k=${h(kc.keychainId)}">${ICON_CUBE}ARで自分のキャラを見る</a>` : ''}
+      ${kc.character && kc.hasFront ? `<a class="ar-btn" href="ar.html?k=${h(kc.keychainId)}">${ICON_CUBE}ARで自分のキャラを見る</a>
+      <a class="ar-btn ar-btn-sub" href="ar.html?k=${h(kc.keychainId)}&engine=window">3Dで見る</a>` : ''}
       <button class="link-btn" id="logout">ログアウト</button>
     </div>`, { full: true });
   let mode = sessionStorage.getItem('pk_armode') || '60';
@@ -769,7 +770,8 @@ function othersScreen(t) {
       <div class="plinks">${p.links.map((l) => plink(l, 'noopener noreferrer nofollow')).join('')}</div>
     </div>
     <div class="bottom">
-      ${t.ar ? `<a class="ar-btn" id="arGo" href="ar.html?k=${h(K)}">${ICON_CUBE}ARでキャラを見る</a>`
+      ${t.ar ? `<a class="ar-btn" id="arGo" href="ar.html?k=${h(K)}">${ICON_CUBE}ARでキャラを見る</a>
+      <a class="ar-btn ar-btn-sub" id="view3d" href="ar.html?k=${h(K)}&engine=window">3Dで見る</a>`
     : `<div class="ar-off">${ICON_CUBE}<span>持ち主に許可をもらうとARでキャラクターを表示できます</span></div>`}
       <button class="link-btn" id="owner">持ち主の方はログイン</button>
     </div>
@@ -778,13 +780,21 @@ function othersScreen(t) {
       <p class="muted small">${h(p.character.name || 'このキャラ')}のモデルは、作者が決めた次の条件で使えます。確認してから、ARで表示してください。</p>
       <table id="lic"></table>
       <div class="terms-btns"><button class="btn btn-ghost" id="termsNo" type="button">やめる</button>
-        <a class="btn btn-primary" href="ar.html?k=${h(K)}">確認してARで表示</a></div>
+        <a class="btn btn-primary" id="termsGo" href="ar.html?k=${h(K)}">確認してARで表示</a></div>
     </dialog>` : ''}`, { full: true });
   on('#owner', ownerLogin);
   const terms = $('#terms');
   if (terms) {
     import('./license.js').then(({ renderLicense }) => renderLicense($('#lic'), p.character.license));
-    on('#arGo', (e) => { e.preventDefault(); terms.showModal(); });
+    // ARでも3Dでも、モデルを表示する前に利用条件を確かめてもらう
+    const ask = (label) => (e) => {
+      e.preventDefault();
+      $('#termsGo').href = e.currentTarget.href;
+      $('#termsGo').textContent = label;
+      terms.showModal();
+    };
+    on('#arGo', ask('確認してARで表示'));
+    on('#view3d', ask('確認して3Dで表示'));
     on('#termsNo', () => terms.close());
   }
   // ARのオン・オフが変わったら出し分けを変える（タッチの数は数えない）

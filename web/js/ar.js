@@ -5,8 +5,7 @@ import * as THREE from 'three';
 import { api } from './api.js';
 import { CONFIG } from './config.js';
 import { loadVrm, idle, tPoseSize } from './vrm.js';
-import { makeCapture, saveBlob } from './ar-capture.js';
-import { loadMotions, MOTION_CREDIT } from './vrm-motion.js';
+import { loadMotions } from './vrm-motion.js';
 import { makeScenes, SCENES } from './ar-scenes.js';
 
 const $ = (id) => document.getElementById(id);
@@ -17,8 +16,6 @@ const msg = (t) => { $('msg').textContent = t; $('msg').classList.toggle('hidden
 $('back').href = '/?k=' + encodeURIComponent(k) + '&setup=1';
 
 const XR_SRC = './vendor/8thwall/xr.js';
-const XR_CREDIT = 'Powered by 8th Wall Engine · © 2026 Niantic Spatial, Inc. · XR Engine License Agreement (provided "as is", no warranty)';
-const REC_MAX_SEC = 60;
 const XR_TIMEOUT = 20000;
 
 // 背景の選択（ボタンで切り替え。キャラを出し直しても選んだものを使う）
@@ -258,6 +255,22 @@ async function runMindAR({ images, markerKey, vrmP, motionsP }) {
   const { renderer, scene, camera } = mindar;
   const stage = makeStage(scene, vrm, motions, camera);
   sceneSel.stage = stage;
+  // 輪郭線（MToon）の太さは「世界の単位」で決まる。この画面は 1 = 1m でキャラが数cmなので、
+  // そのままだと線が極端に太くなる。キャラの縮み具合に合わせて細くする（モデルが決めた太さの見た目に戻す）
+  const outlineBase = new Map();
+  vrm.scene.traverse((o) => {
+    for (const m of (Array.isArray(o.material) ? o.material : o.material ? [o.material] : [])) {
+      if (m.isMToonMaterial && m.outlineWidthMode === 'worldCoordinates' && !outlineBase.has(m)) outlineBase.set(m, m.outlineWidthFactor);
+    }
+  });
+  const _ws = new THREE.Vector3();
+  let outlineScale = 0;
+  function fitOutline() {
+    const ws = vrm.scene.getWorldScale(_ws).x;
+    if (Math.abs(ws - outlineScale) <= outlineScale * 0.02) return;
+    outlineScale = ws;
+    outlineBase.forEach((b, m) => { m.outlineWidthFactor = b * ws; });
+  }
   if (motions) showCredit('creditMotion');
   setupMotionChips(motions);
   stage.warm(renderer, camera).then(setupSceneChips);
@@ -277,24 +290,6 @@ async function runMindAR({ images, markerKey, vrmP, motionsP }) {
   await mindar.start();
   msg('キーホルダーの絵をカメラに映してください');
 
-  // 写真・録画：カメラの映像（video）と、キャラを描いた canvas を重ねる
-  const glCanvas = renderer.domElement;
-  const video = $('arContainer').querySelector('video');
-  const capture = makeCapture({
-    size: () => ({ w: glCanvas.width, h: glCanvas.height }),
-    draw: (ctx, w, h) => {
-      const box = $('arContainer');
-      const sx = w / (box.clientWidth || w), sy = h / (box.clientHeight || h);
-      if (video && video.videoWidth) {
-        const st = video.style;
-        const vw = parseFloat(st.width) || box.clientWidth, vh = parseFloat(st.height) || box.clientHeight;
-        ctx.drawImage(video, (parseFloat(st.left) || 0) * sx, (parseFloat(st.top) || 0) * sy, vw * sx, vh * sy);
-      }
-      ctx.drawImage(glCanvas, 0, 0, w, h);
-    },
-    credits: () => [motions && MOTION_CREDIT],
-  });
-
   const pose = { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3() };
   renderer.setAnimationLoop(() => {
     if (target) {
@@ -304,13 +299,9 @@ async function runMindAR({ images, markerKey, vrmP, motionsP }) {
       stage.step(null);
     }
     renderer.render(scene, camera);
-    capture.frame();
   });
-  setupUi({
-    // MindAR は絵が見えている間だけ出すので、置き直す（揺れものも今の姿勢から始め直す）
-    reset: () => stage.snapNext(),
-    capture,
-  });
+  // MindAR は絵が見えている間だけ出すので、置き直す（揺れものも今の姿勢から始め直す）
+  setupUi({ reset: () => stage.snapNext() });
   addEventListener('pagehide', () => { renderer.setAnimationLoop(null); mindar.stop(); });
 }
 
@@ -373,12 +364,6 @@ async function run8thWall({ images, markerKey, vrmP, motionsP }) {
     addEventListener('resize', fit);
   }
   canvas.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
-
-  const capture = makeCapture({
-    size: () => ({ w: canvas.width, h: canvas.height }),
-    draw: (ctx, w, h) => ctx.drawImage(canvas, 0, 0, w, h),
-    credits: () => [motions && MOTION_CREDIT, XR_CREDIT],
-  });
 
   // 絵で置いた位置。絵が見えなくなっても、まわりの空間を手がかりにその場に残す
   const pose = { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3() };
@@ -445,7 +430,6 @@ async function run8thWall({ images, markerKey, vrmP, motionsP }) {
           gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.BROWSER_DEFAULT_WEBGL);
           gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
         }
-        capture.frame();
         if (dbg) dbg.draw(gl, placed);
       },
       onCameraStatusChange: ({ status }) => {
@@ -479,10 +463,7 @@ async function run8thWall({ images, markerKey, vrmP, motionsP }) {
   if (motions) showCredit('creditMotion');
   setupMotionChips(motions);
   warmed.then(setupSceneChips);
-  setupUi({
-    reset: () => replace(),
-    capture,
-  });
+  setupUi({ reset: () => replace() });
   addEventListener('pagehide', () => XR8.stop());
 }
 
@@ -516,7 +497,7 @@ async function runWindow({ vrmP, motionsP }) {
     renderer.setSize(innerWidth, innerHeight, false);
     canvas.style.width = '100%';
     canvas.style.height = '100%';
-    const top = 64, bottom = innerHeight - 250;
+    const top = 64, bottom = innerHeight - 170;
     const availH = Math.max(120, bottom - top), availW = innerWidth * 0.92;
     const px = Math.min(availW / iw, availH / ih); // マーカーの横幅（画素）
     const m = MM_PER_PX / 1000;
@@ -568,11 +549,6 @@ async function runWindow({ vrmP, motionsP }) {
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   }
 
-  const capture = makeCapture({
-    size: () => ({ w: canvas.width, h: canvas.height }),
-    draw: (ctx, w, h) => ctx.drawImage(canvas, 0, 0, w, h),
-    credits: () => [motions && MOTION_CREDIT],
-  });
   renderer.setAnimationLoop(() => {
     const dt = Math.min(clock.getDelta(), 1 / 15);
     let target = null;
@@ -586,15 +562,15 @@ async function runWindow({ vrmP, motionsP }) {
     eye.lerp(target ? new THREE.Vector3(target.x, target.y, Math.min(0.9, Math.max(0.12, target.z))) : home, 1 - Math.exp(-dt * (target ? 14 : 3)));
     project();
     stage.step(pose);
+    fitOutline();
     renderer.render(scene, camera);
-    capture.frame();
     if (dbg) dbg.textContent = `目 x ${(eye.x * 100).toFixed(1)} y ${(eye.y * 100).toFixed(1)} z ${(eye.z * 100).toFixed(1)} cm\n顔 ${target ? 'あり' : 'なし'}${flip ? ' 左右反転' : ''}`;
   });
-  setupUi({ reset: () => stage.snapNext(), capture });
+  setupUi({ reset: () => stage.snapNext() });
   addEventListener('pagehide', () => { renderer.setAnimationLoop(null); face?.stop(); });
 }
 
-// リセット・写真・録画のボタン（AR が始まってから出す）
+// リセットのボタン（AR が始まってから出す）
 // モーションの切り替えボタン（モーションが読めたときだけ出す）
 function setupMotionChips(motions) {
   if (!motions) return;
@@ -633,71 +609,9 @@ function setupSceneChips() {
   });
 }
 
-function setupUi({ reset, capture, credits }) {
-  const tools = $('tools'), recBtn = $('rec'), recTime = $('recTime');
+function setupUi({ reset }) {
   $('reset').classList.remove('hidden');
-  tools.classList.remove('hidden');
-  if (!capture.canRecord()) recBtn.classList.add('hidden');
-  $('reset').addEventListener('click', () => { if (!capture.recording()) reset(); });
-
-  let shown = null; // いま確認画面に出している { blob, url }
-  const stamp = () => {
-    const d = new Date(), p = (n) => String(n).padStart(2, '0');
-    return 'keyholder-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
-  };
-  function showPreview(blob) {
-    if (!blob) { msg('うまく撮れませんでした。もう一度お試しください'); return; }
-    const url = URL.createObjectURL(blob);
-    shown = { blob, url, name: stamp() };
-    const box = $('pvBox');
-    box.textContent = '';
-    if (blob.type.startsWith('video/')) {
-      const v = document.createElement('video');
-      Object.assign(v, { src: url, controls: true, loop: true, muted: true, playsInline: true, autoplay: true });
-      box.appendChild(v);
-    } else {
-      const img = document.createElement('img');
-      img.src = url;
-      img.alt = '撮った写真';
-      box.appendChild(img);
-    }
-    $('preview').classList.remove('hidden');
-  }
-  $('pvClose').addEventListener('click', () => {
-    $('preview').classList.add('hidden');
-    $('pvBox').textContent = '';
-    if (shown) URL.revokeObjectURL(shown.url);
-    shown = null;
-  });
-  $('pvSave').addEventListener('click', () => { if (shown) saveBlob(shown.blob, shown.name); });
-
-  $('shot').addEventListener('click', async () => {
-    if (capture.recording()) return;
-    showPreview(await capture.photo());
-  });
-
-  let timer = null;
-  async function stopRec() {
-    clearInterval(timer);
-    recBtn.classList.remove('on');
-    recBtn.setAttribute('aria-label', '録画する');
-    recTime.classList.add('hidden');
-    showPreview(await capture.stopRec());
-  }
-  recBtn.addEventListener('click', () => {
-    if (capture.recording()) return stopRec();
-    try { capture.startRec(); } catch (e) { console.error(e); msg('この端末では録画できません'); return; }
-    recBtn.classList.add('on');
-    recBtn.setAttribute('aria-label', '録画を止める');
-    const t0 = Date.now();
-    recTime.textContent = '0:00';
-    recTime.classList.remove('hidden');
-    timer = setInterval(() => {
-      const sec = Math.floor((Date.now() - t0) / 1000);
-      recTime.textContent = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
-      if (sec >= REC_MAX_SEC) stopRec();
-    }, 250);
-  });
+  $('reset').addEventListener('click', () => reset());
 }
 
 function stop8thWall() {
@@ -705,20 +619,9 @@ function stop8thWall() {
   $('xrCanvas')?.remove();
 }
 
-// AR と「画面で見る」を行き来するボタン（ページを開き直す）
-function setupModeSwitch() {
-  const a = $('modeSwitch');
-  if (!a) return;
-  const p = new URLSearchParams(location.search);
-  if (forced === 'window') { p.delete('engine'); a.textContent = 'ARで見る'; } else { p.set('engine', 'window'); a.textContent = '画面で見る'; }
-  a.href = location.pathname + '?' + p.toString();
-  a.classList.remove('hidden');
-}
-
 async function main() {
   msg('キーホルダーの絵を読み込み中…');
   const { images, markerKey } = await api.markerImages(k);
-  setupModeSwitch();
   if (!images.length && forced !== 'window') throw new Error('ARの目印がまだ登録されていません');
   const vrmP = api.modelUrl(k).then((url) => loadVrm(url));
   vrmP.catch(() => {}); // 失敗はそれぞれのエンジンの中で受け取る
