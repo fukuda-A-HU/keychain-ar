@@ -455,15 +455,14 @@ const GENERIC_ICONS = {
 };
 function linkIcon(label) {
   const b = BRAND_ICONS[label];
-  if (b) return `<span class="picon"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="${b[0]}"><path d="${b[1]}"/></svg></span>`;
-  return `<span class="picon"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${GENERIC_ICONS[label] || GENERIC_ICONS['リンク']}</svg></span>`;
+  if (b) return `<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="${b[1]}"/></svg>`;
+  return `<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${GENERIC_ICONS[label] || GENERIC_ICONS['リンク']}</svg>`;
 }
-/** プロフィールのリンク1件：アイコン＋サービス名＋大きな ID */
+/** プロフィールのリンク1件：サービスのアイコンだけ（IDは見せず、読み上げ用の名前だけ付ける） */
 function plink(l, rel = 'noopener noreferrer') {
-  const id = linkId(l.label, l.url, true);
-  const s = CONFIG.LINK_SITES[l.label];
-  const main = id ? (s && s.at ? '@' + id : id) : linkText(l.url);
-  return `<a class="plink" href="${h(l.url)}" target="_blank" rel="${rel}">${linkIcon(l.label)}<span class="ptext"><span class="plabel">${h(l.label)}</span><span class="purl">${h(main)}</span></span>${ICON_CHEV}</a>`;
+  const b = BRAND_ICONS[l.label];
+  const bg = b ? b[0] : 'var(--accent)';
+  return `<a class="plink" href="${h(l.url)}" target="_blank" rel="${rel}" aria-label="${h(l.label)}" title="${h(l.label)}" style="background:${bg}">${linkIcon(l.label)}</a>`;
 }
 
 const afterStep = (kc) => (inSetup() ? nextSetupStep(kc) : ownerScreen(kc));
