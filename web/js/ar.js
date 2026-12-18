@@ -765,13 +765,30 @@ function stop8thWall() {
 async function main() {
   const win = forced === 'window';
   msg(win ? 'キャラクターを読み込み中…' : 'キーホルダーの絵を読み込み中…');
+  // 3Dで見るは、読み込みのあいだも白い地にする（黒いままだと止まって見える）
+  if (win) document.body.classList.add('window-mode');
   // 3Dで見るは絵を目印に使わないので、目印の画像は取りに行かない
   const { images, markerKey } = win ? { images: [], markerKey: '' } : await api.markerImages(k);
   if (!images.length && !win) throw new Error('ARの目印がまだ登録されていません');
-  const vrmP = api.modelUrl(k).then((url) => loadVrm(url));
+  // 3Dで見るは進み具合を出す。20秒進まなければ、通信が遅いことを伝える
+  let loadText = 'キャラクターを読み込み中…', lastMove = Date.now();
+  const slow = win ? setInterval(() => {
+    if (Date.now() - lastMove > 20000) msg(loadText + '\n通信に時間がかかっています。電波のよい場所で開き直してみてください。');
+  }, 5000) : 0;
+  const onProgress = win ? (p, got) => {
+    loadText = 'キャラクターを読み込み中… ' + (p != null ? Math.round(p * 100) + '%' : (got / 1e6).toFixed(1) + 'MB');
+    lastMove = Date.now();
+    msg(loadText);
+  } : undefined;
+  const vrmP = api.modelUrl(k).then((url) => loadVrm(url, onProgress));
   vrmP.catch(() => {}); // 失敗はそれぞれのエンジンの中で受け取る
+  if (win) {
+    vrmP.then(() => { loadText = '動きを読み込み中…'; lastMove = Date.now(); msg(loadText); }, () => {});
+  }
   // 公式モーションは読めなければ待機の動きのまま（null）
   const motionsP = vrmP.then((vrm) => loadMotions(vrm), () => null);
+  if (slow) motionsP.finally(() => clearInterval(slow));
+  if (slow) vrmP.catch(() => clearInterval(slow));
   const ctx = { images, markerKey, vrmP, motionsP };
 
   if (win) return runWindow(ctx);

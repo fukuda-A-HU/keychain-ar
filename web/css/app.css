@@ -65,7 +65,7 @@ body.ar { background: #000; overflow: hidden; }
 .ar .bar #follow { margin-left: auto; }
 .ar .bar #follow.on { background: var(--accent, #5B3FE0); color: #fff; border-color: transparent; }
 .ar .msg { position: fixed; bottom: 24px; left: 16px; right: 16px; z-index: 10; text-align: center; color: #fff;
-  background: rgba(0,0,0,.55); border-radius: 14px; padding: 12px; font-size: 14px; }
+  background: rgba(0,0,0,.55); border-radius: 14px; padding: 12px; font-size: 14px; white-space: pre-line; }
 #start { position: fixed; z-index: 11; left: 50%; top: 50%; transform: translate(-50%, -50%); width: auto; padding: 16px 32px; }
 #xrCanvas { position: fixed; inset: 0; width: 100vw !important; height: 100vh !important; display: block; }
 /* 8th Wall エンジンの表示（ライセンスで必要な表記） */
