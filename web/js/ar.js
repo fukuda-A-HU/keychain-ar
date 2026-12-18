@@ -486,6 +486,114 @@ async function run8thWall({ images, markerKey, vrmP, motionsP }) {
   addEventListener('pagehide', () => XR8.stop());
 }
 
+// ---- 画面の中に箱を出す（内カメラで顔の位置を追い、画面を窓としてのぞきこむように見せる） ----
+// 画面を「箱の入り口」として、目の位置から見た箱の中を描く（オフアクシス投影）。8th Wall は使わない
+const MM_PER_PX = 0.16; // CSS の1画素が実際に何 mm か（端末ごとの違いは仮の値）
+async function runWindow({ vrmP, motionsP }) {
+  const { startFaceTrack } = await import('./face-track.js');
+  const vrm = await vrmP;
+  const motions = await motionsP;
+  document.body.classList.add('window-mode');
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  renderer.setClearColor(0x16151c, 1);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  const canvas = renderer.domElement;
+  canvas.id = 'winCanvas';
+  $('arContainer').appendChild(canvas);
+  canvas.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(50, 1, 0.01, 20);
+
+  // 画面の大きさ（m）。原点は画面の中心、右・上・手前が正
+  const screen = () => ({ w: innerWidth * MM_PER_PX / 1000, h: innerHeight * MM_PER_PX / 1000 });
+  // 箱の入り口を画面の上のほうに収める（下はボタンの場所）。pose.s はマーカーの横幅（m）
+  const R = CONFIG.AR_RECESS;
+  const iw = 1 - 2 * R.BORDER, ih = CONFIG.MARKER_H / CONFIG.MARKER_W - 2 * R.BORDER;
+  const pose = { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3(1, 1, 1) };
+  function fit() {
+    renderer.setSize(innerWidth, innerHeight, false);
+    canvas.style.width = '100%';
+    canvas.style.height = '100%';
+    const top = 64, bottom = innerHeight - 250;
+    const availH = Math.max(120, bottom - top), availW = innerWidth * 0.92;
+    const px = Math.min(availW / iw, availH / ih); // マーカーの横幅（画素）
+    const m = MM_PER_PX / 1000;
+    pose.s.setScalar(px * m);
+    pose.p.set(0, (innerHeight / 2 - (top + availH / 2)) * m, 0);
+  }
+  fit();
+  addEventListener('resize', fit);
+
+  const stage = makeStage(scene, vrm, motions, camera);
+  sceneSel.stage = stage;
+  if (motions) showCredit('creditMotion');
+  setupMotionChips(motions);
+  stage.warm(renderer, camera).then(setupSceneChips);
+
+  msg('内カメラを起動しています…');
+  const flip = params.get('flip') === '1';
+  let face = null;
+  try {
+    face = await startFaceTrack({ screen, flip });
+    msg('');
+  } catch (e) {
+    if (e.name === 'NotAllowedError') throw e;
+    console.warn('顔の追跡が使えません', e);
+    msg('顔の追跡を使えないので、正面から見た形で表示しています');
+  }
+
+  // 目の位置（見えないときは正面 35cm に戻す）
+  const eye = new THREE.Vector3(0, 0, 0.35);
+  const home = new THREE.Vector3();
+  const clock = new THREE.Clock();
+  const dbg = DBG ? (() => {
+    const el = document.createElement('div');
+    el.style.cssText = 'position:fixed;left:8px;top:56px;z-index:99;background:rgba(0,0,0,.7);color:#0f0;font:12px/1.4 monospace;padding:6px 8px;border-radius:6px;pointer-events:none;white-space:pre';
+    document.body.appendChild(el);
+    return el;
+  })() : null;
+  let lostShown = false;
+  function project() {
+    const { w, h } = screen();
+    const n = camera.near, f = camera.far, z = Math.max(eye.z, 0.05);
+    camera.position.copy(eye);
+    camera.quaternion.identity();
+    camera.updateMatrixWorld(true);
+    camera.projectionMatrix.makePerspective(
+      (-w / 2 - eye.x) * n / z, (w / 2 - eye.x) * n / z,
+      (h / 2 - eye.y) * n / z, (-h / 2 - eye.y) * n / z, n, f,
+    );
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+  }
+
+  const capture = makeCapture({
+    size: () => ({ w: canvas.width, h: canvas.height }),
+    draw: (ctx, w, h) => ctx.drawImage(canvas, 0, 0, w, h),
+    credits: () => [motions && MOTION_CREDIT],
+  });
+  renderer.setAnimationLoop(() => {
+    const dt = Math.min(clock.getDelta(), 1 / 15);
+    let target = null;
+    if (face) {
+      try { face.update(); } catch (e) { console.warn(e); }
+      target = face.eye();
+      const lost = !target;
+      if (lost !== lostShown) { lostShown = lost; msg(lost ? '画面を顔に向けてください' : ''); }
+    }
+    home.set(0, 0, 0.35);
+    eye.lerp(target ? new THREE.Vector3(target.x, target.y, Math.min(0.9, Math.max(0.12, target.z))) : home, 1 - Math.exp(-dt * (target ? 14 : 3)));
+    project();
+    stage.step(pose);
+    renderer.render(scene, camera);
+    capture.frame();
+    if (dbg) dbg.textContent = `目 x ${(eye.x * 100).toFixed(1)} y ${(eye.y * 100).toFixed(1)} z ${(eye.z * 100).toFixed(1)} cm\n顔 ${target ? 'あり' : 'なし'}${flip ? ' 左右反転' : ''}`;
+  });
+  setupUi({ reset: () => stage.snapNext(), capture });
+  addEventListener('pagehide', () => { renderer.setAnimationLoop(null); face?.stop(); });
+}
+
 // リセット・写真・録画のボタン（AR が始まってから出す）
 // モーションの切り替えボタン（モーションが読めたときだけ出す）
 function setupMotionChips(motions) {
@@ -597,16 +705,28 @@ function stop8thWall() {
   $('xrCanvas')?.remove();
 }
 
+// AR と「画面で見る」を行き来するボタン（ページを開き直す）
+function setupModeSwitch() {
+  const a = $('modeSwitch');
+  if (!a) return;
+  const p = new URLSearchParams(location.search);
+  if (forced === 'window') { p.delete('engine'); a.textContent = 'ARで見る'; } else { p.set('engine', 'window'); a.textContent = '画面で見る'; }
+  a.href = location.pathname + '?' + p.toString();
+  a.classList.remove('hidden');
+}
+
 async function main() {
   msg('キーホルダーの絵を読み込み中…');
   const { images, markerKey } = await api.markerImages(k);
-  if (!images.length) throw new Error('ARの目印がまだ登録されていません');
+  setupModeSwitch();
+  if (!images.length && forced !== 'window') throw new Error('ARの目印がまだ登録されていません');
   const vrmP = api.modelUrl(k).then((url) => loadVrm(url));
   vrmP.catch(() => {}); // 失敗はそれぞれのエンジンの中で受け取る
   // 公式モーションは読めなければ待機の動きのまま（null）
   const motionsP = vrmP.then((vrm) => loadMotions(vrm), () => null);
   const ctx = { images, markerKey, vrmP, motionsP };
 
+  if (forced === 'window') return runWindow(ctx);
   if (forced === 'mindar') return runMindAR(ctx);
   if (forced === '8thwall') return run8thWall(ctx);
   try {
