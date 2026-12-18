@@ -669,6 +669,28 @@ function makeDebug() {
   const el = document.createElement('div');
   el.style.cssText = 'position:fixed;left:8px;top:8px;z-index:99;background:rgba(0,0,0,.7);color:#0f0;font:12px/1.4 monospace;padding:6px 8px;border-radius:6px;pointer-events:none;white-space:pre';
   document.body.appendChild(el);
+  // 背景の仕組みを一部ずつ外して開き直すボタン（URLを打ち直さなくて済むように）
+  const bar = document.createElement('div');
+  bar.style.cssText = 'position:fixed;left:8px;top:120px;z-index:99;display:flex;flex-wrap:wrap;gap:6px;max-width:calc(100vw - 16px)';
+  const open = (bg, bgx) => {
+    const p = new URLSearchParams(location.search);
+    p.set('dbg', '1');
+    if (bg) p.set('bg', bg); else p.delete('bg');
+    if (bgx) p.set('bgx', bgx); else p.delete('bgx');
+    location.replace(location.pathname + '?' + p.toString() + location.hash);
+  };
+  const items = [['全部あり', '', ''], ['光なし', '', 'light'], ['映り込みなし', '', 'mirror'], ['絵なし', '', 'fx'], ['準備なし', '', 'warm'], ['背景なし', '0', '']];
+  const nowKey = (NO_BG ? '0' : '') + '|' + [...BGX].join(',');
+  for (const [label, bg, bgx] of items) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = label;
+    const on = nowKey === bg + '|' + bgx;
+    b.style.cssText = `font:12px sans-serif;padding:6px 10px;border-radius:14px;border:1px solid #0f0;background:${on ? '#0f0' : 'rgba(0,0,0,.7)'};color:${on ? '#000' : '#0f0'}`;
+    b.addEventListener('click', () => open(bg, bgx));
+    bar.append(b);
+  }
+  document.body.appendChild(bar);
   let frames = 0, camNew = 0, camSame = 0, lastVt = null, errs = 0, lastErr = 0, t0 = performance.now(), text = '';
   return {
     cam(r) {
