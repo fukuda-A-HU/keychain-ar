@@ -255,22 +255,6 @@ async function runMindAR({ images, markerKey, vrmP, motionsP }) {
   const { renderer, scene, camera } = mindar;
   const stage = makeStage(scene, vrm, motions, camera);
   sceneSel.stage = stage;
-  // 輪郭線（MToon）の太さは「世界の単位」で決まる。この画面は 1 = 1m でキャラが数cmなので、
-  // そのままだと線が極端に太くなる。キャラの縮み具合に合わせて細くする（モデルが決めた太さの見た目に戻す）
-  const outlineBase = new Map();
-  vrm.scene.traverse((o) => {
-    for (const m of (Array.isArray(o.material) ? o.material : o.material ? [o.material] : [])) {
-      if (m.isMToonMaterial && m.outlineWidthMode === 'worldCoordinates' && !outlineBase.has(m)) outlineBase.set(m, m.outlineWidthFactor);
-    }
-  });
-  const _ws = new THREE.Vector3();
-  let outlineScale = 0;
-  function fitOutline() {
-    const ws = vrm.scene.getWorldScale(_ws).x;
-    if (Math.abs(ws - outlineScale) <= outlineScale * 0.02) return;
-    outlineScale = ws;
-    outlineBase.forEach((b, m) => { m.outlineWidthFactor = b * ws; });
-  }
   if (motions) showCredit('creditMotion');
   setupMotionChips(motions);
   stage.warm(renderer, camera).then(setupSceneChips);
@@ -470,6 +454,25 @@ async function run8thWall({ images, markerKey, vrmP, motionsP }) {
 // ---- 画面の中に箱を出す（内カメラで顔の位置を追い、画面を窓としてのぞきこむように見せる） ----
 // 画面を「箱の入り口」として、目の位置から見た箱の中を描く（オフアクシス投影）。8th Wall は使わない
 const MM_PER_PX = 0.16; // CSS の1画素が実際に何 mm か（端末ごとの違いは仮の値）
+// 輪郭線（MToon）の太さは「世界の単位」で決まる。3Dで見るの画面は 1 = 1m でキャラが数cmなので、
+// そのままだと線が極端に太くなる。キャラの縮み具合に合わせて細くする（モデルが決めた太さの見た目に戻す）
+function makeOutlineFit(vrm) {
+  const base = new Map();
+  vrm.scene.traverse((o) => {
+    for (const m of (Array.isArray(o.material) ? o.material : o.material ? [o.material] : [])) {
+      if (m.isMToonMaterial && m.outlineWidthMode === 'worldCoordinates' && !base.has(m)) base.set(m, m.outlineWidthFactor);
+    }
+  });
+  const ws = new THREE.Vector3();
+  let last = 0;
+  return () => {
+    const s = vrm.scene.getWorldScale(ws).x;
+    if (!(s > 0) || Math.abs(s - last) <= last * 0.02) return;
+    last = s;
+    base.forEach((b, m) => { m.outlineWidthFactor = b * s; });
+  };
+}
+
 async function runWindow({ vrmP, motionsP }) {
   const { startFaceTrack } = await import('./face-track.js');
   const vrm = await vrmP;
@@ -509,6 +512,7 @@ async function runWindow({ vrmP, motionsP }) {
 
   const stage = makeStage(scene, vrm, motions, camera);
   sceneSel.stage = stage;
+  const fitOutline = makeOutlineFit(vrm);
   if (motions) showCredit('creditMotion');
   setupMotionChips(motions);
   stage.warm(renderer, camera).then(setupSceneChips);
