@@ -5,7 +5,6 @@ import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 
 export const SCENES = [
-  { key: 'box', label: 'シンプル' },
   { key: 'e', label: '白いスタジオ' },
   { key: 'f', label: '木もれ日' },
   { key: 'g', label: 'シャボン玉' },
@@ -133,6 +132,9 @@ export function makeScenes({ camera, figW, hemi, sun, skip = new Set() }) {
  // 床への映り込み：キャラの写しは作らず、床の下から見た絵を鏡として描く（この背景が見えている間だけ描く）
  if(!skip.has('mirror')){const rs=Math.min(512,Math.round(innerWidth*Math.min(devicePixelRatio,2)/2));
   const mir=new Reflector(new THREE.PlaneGeometry(iw,D),{textureWidth:rs,textureHeight:rs,clipBias:.003,color:0xb8b8c0,multisample:0});
+  // 3Dで見るは視点に合わせて左右非対称の画角にしている。Reflector は鏡の中のカメラの左右を反転させるのに画角はそのまま写すため、
+  // 左右のずれが逆向きになって映り込みが横にずれたり消えたりする。鏡を描く間だけ左右のずれ（elements[8]）を反転して渡す
+  {const ob=mir.onBeforeRender;mir.onBeforeRender=function(r,s,c,...a){const e=c.projectionMatrix.elements,k=e[8];e[8]=-k;try{ob.call(this,r,s,c,...a)}finally{e[8]=k}}}
   const rt=mir.getRenderTarget();rt.texture.type=THREE.UnsignedByteType;
   mir.rotation.x=-Math.PI/2;mir.position.set(0,fy-.0015,-D/2);mir.renderOrder=1;g.add(mir);}
  const sh=contactShadow(.22);sh.renderOrder=3;g.add(sh);
@@ -222,14 +224,14 @@ const RIDGE='float ridge(float x,float s,float h){return h+.08*sin(x*1.3+s)+.05*
  fx.l={g,open:true,back:[0,0],lift:0,light:[0xffc8a8,0x3a2240,.6,0xffa070,.35],rims:[1.1,1.1],rimCol:[0xffa050,0xff7aa8],
   tick:(t)=>{dust.material.uniforms.t.value=-t;v.material.uniforms.t.value=t}};}
 
-// O 都会の夜景（壁なし。夜の繁華街の通り。両側にビルと看板、濡れた路面）
+// O 都会の夜景（壁なし。夜の通り。ビルの窓明かりが中心で、看板は少しだけ。濡れた路面）
 {const g=new THREE.Group();const DEP=4.2,SW=.43;let sd=5;const R=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};
  // 奥の夜空と遠いビル
  const far=new THREE.Mesh(new THREE.PlaneGeometry(3,2.4),new THREE.ShaderMaterial({depthWrite:false,uniforms:{},
   vertexShader:'varying vec2 p;void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader:`varying vec2 p;float h1(float x){return fract(sin(x*127.1)*43758.5453);}float hash(vec2 q){return fract(sin(dot(q,vec2(12.9898,78.233)))*43758.5453);}
    void main(){float y=p.y+1.2;vec3 c=mix(vec3(.32,.18,.4),vec3(.04,.04,.12),smoothstep(0.,1.6,y));
-    float bx=p.x*6.;float h=.2+h1(floor(bx))*.9;if(y<h&&fract(bx)>.08){c=vec3(.06,.06,.12);vec2 w=floor(vec2(p.x*40.,y*45.));if(hash(w)>.8)c+=vec3(.5,.45,.35)*.4;}
+    float bx=p.x*6.;float h=.2+h1(floor(bx))*.9;if(y<h&&fract(bx)>.08){c=vec3(.06,.06,.12);vec2 w=floor(vec2(p.x*40.,y*45.));if(hash(w)>.7)c+=vec3(.55,.48,.36)*.5;}
     gl_FragColor=vec4(c,1.);}`}));
  far.position.set(0,fy+1.2,-DEP);far.renderOrder=-0.5;g.add(far);
  // 路面（濡れたアスファルト、中央線、足元の横断歩道、看板の映り込み）
@@ -241,7 +243,7 @@ const RIDGE='float ridge(float x,float s,float h){return h+.08*sin(x*1.3+s)+.05*
     float cw=step(.1,z)*step(z,.62)*step(.5,fract(x*11.));c=mix(c,vec3(.55,.55,.6),cw*.8);
     float dash=step(.8,z)*step(abs(x),.006)*step(.5,fract(z*3.));c=mix(c,vec3(.7,.6,.3),dash*.7);
     float l=exp(-pow((x+.36)*14.,2.)),r=exp(-pow((x-.36)*14.,2.));float sh=.75+.25*sin(z*30.+t*1.2+x*8.);
-    c+=(vec3(1.,.35,.6)*l+vec3(.35,.8,1.)*r)*.28*sh*smoothstep(.2,1.,z);
+    c+=(vec3(1.,.55,.7)*l+vec3(.45,.8,1.)*r)*.12*sh*smoothstep(.2,1.,z);
     c+=vec3(1.,.8,.5)*.08*exp(-pow(x*6.,2.))*smoothstep(1.,3.5,z);
     gl_FragColor=vec4(c,1.);}`}));
  road.rotation.x=-Math.PI/2;road.position.set(0,fy,-DEP/2);g.add(road);
@@ -251,17 +253,17 @@ const RIDGE='float ridge(float x,float s,float h){return h+.08*sin(x*1.3+s)+.05*
  // ビルの正面（看板つき）
  const facade=(seed)=>{sd=seed;const c=document.createElement('canvas');c.width=128;c.height=256;const x=c.getContext('2d');
   x.fillStyle=['#1b1d2a','#22202a','#191c22','#251f26'][seed%4];x.fillRect(0,0,128,256);
-  for(let yy=8;yy<200;yy+=18)for(let xx=8;xx<120;xx+=22){const r=R();x.fillStyle=r>.75?'#f3d9a0':r>.6?'#9fb6d8':'#2b2e3c';x.fillRect(xx,yy,14,10)}
+  for(let yy=8;yy<200;yy+=18)for(let xx=8;xx<120;xx+=22){const r=R();x.fillStyle=r>.55?'#f3d9a0':r>.4?'#9fb6d8':'#2b2e3c';x.fillRect(xx,yy,14,10)}
   const cols=['#ff4f8b','#38e0ff','#ffd23f','#9c7bff','#ff8a3d','#5dff9e'];
-  for(let i=0;i<2+Math.floor(R()*2);i++){const ch=cols[Math.floor(R()*cols.length)],sy=140+R()*90,sh=14+R()*20,sw=40+R()*70,sx=R()*(128-sw);
+  for(let i=0;i<(R()<.35?1:0);i++){const ch=cols[Math.floor(R()*cols.length)],sy=140+R()*90,sh=14+R()*20,sw=40+R()*70,sx=R()*(128-sw);
    x.fillStyle=ch;x.fillRect(sx,sy,sw,sh);x.fillStyle='rgba(255,255,255,.75)';for(let k=0;k<4;k++)x.fillRect(sx+6+k*(sw-12)/4,sy+sh*.3,(sw-12)/4-5,sh*.4)}
-  if(R()<.6){const ch=cols[Math.floor(R()*cols.length)];x.fillStyle=ch;x.fillRect(R()<.5?4:112,60,12,110);x.fillStyle='rgba(255,255,255,.7)';for(let k=0;k<6;k++)x.fillRect(R()<.5?7:115,66+k*17,6,10)}
+  if(R()<.15){const ch=cols[Math.floor(R()*cols.length)];x.fillStyle=ch;x.fillRect(R()<.5?4:112,60,12,110);x.fillStyle='rgba(255,255,255,.7)';for(let k=0;k<6;k++)x.fillRect(R()<.5?7:115,66+k*17,6,10)}
   x.fillStyle='#ffe9c4';x.globalAlpha=.55;x.fillRect(0,226,128,30);x.globalAlpha=1;
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t};
  const texs=[0,1,2,3,4,5,6,7].map(i=>facade(101+i*37));
  for(const sgn of[-1,1]){let z=-.05;let k=sgn<0?0:4;while(z>-DEP){const d=.35+R()*.35,h=.7+R()*1.3;
   const f=new THREE.Mesh(new THREE.PlaneGeometry(d,h),new THREE.MeshBasicMaterial({map:texs[k++%8]}));f.rotation.y=-sgn*Math.PI/2;f.position.set(sgn*(SW+.08),fy+h/2,z-d/2);g.add(f);
-  if(R()<.5){const ns=new THREE.Mesh(new THREE.PlaneGeometry(.04,.16),new THREE.MeshBasicMaterial({color:[0xff4f8b,0x38e0ff,0xffd23f][k%3]}));ns.position.set(sgn*(SW+.02),fy+.35+R()*.3,z-d*.4);g.add(ns);
+  if(R()<.15){const ns=new THREE.Mesh(new THREE.PlaneGeometry(.04,.16),new THREE.MeshBasicMaterial({color:[0xff4f8b,0x38e0ff,0xffd23f][k%3]}));ns.position.set(sgn*(SW+.02),fy+.35+R()*.3,z-d*.4);g.add(ns);
    const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:ns.material.color,...ADD,opacity:.35}));gl.scale.set(.25,.3,1);gl.position.copy(ns.position);g.add(gl)}
   z-=d}}
  // 道路側に突き出した縦長の看板（両面に光る文字風の模様。実在の文字や店名は入れない）
@@ -278,10 +280,9 @@ const RIDGE='float ridge(float x,float s,float h){return h+.08*sin(x*1.3+s)+.05*
    const m=new THREE.Mesh(new THREE.PlaneGeometry(sw,sh),signM[k++%12]);m.position.set(sgn*(SW+.08-sw/2),y,z);g.add(m);
    const arm=new THREE.Mesh(new THREE.BoxGeometry(.006,.006,.006),new THREE.MeshStandardMaterial({color:0x50535e,metalness:.6,roughness:.4}));arm.position.set(sgn*(SW+.08),y,z);g.add(arm);
    const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:new THREE.Color(SC[(k*3)%SC.length]),...ADD,opacity:.22}));gl.scale.set(sw*3.2,sh*1.6,1);gl.position.set(m.position.x,y,z+.005);g.add(gl);blades.push(gl);
-   if(R()<.45&&y+sh<fy+.9){const sw2=.06+R()*.05,sh2=.14+R()*.18,y2=y+sh/2+sh2/2+.03;const m2=new THREE.Mesh(new THREE.PlaneGeometry(sw2,sh2),signM[k++%12]);m2.position.set(sgn*(SW+.08-sw2/2),y2,z-.01);g.add(m2)}
-   z-=.16+R()*.22}}
+   z-=.9+R()*.7}}
  // 歩道の置き看板
- for(const sgn of[-1,1])for(const z of[-.75,-1.45,-2.3]){const b=new THREE.Mesh(new THREE.BoxGeometry(.05,.07,.012),signM[Math.floor(R()*12)]);b.position.set(sgn*(SW+.035),fy+.055,z+sgn*.1);b.rotation.y=sgn*.4;g.add(b);
+ for(const sgn of[-1,1])for(const z of[-1.45]){const b=new THREE.Mesh(new THREE.BoxGeometry(.05,.07,.012),signM[Math.floor(R()*12)]);b.position.set(sgn*(SW+.035),fy+.055,z+sgn*.1);b.rotation.y=sgn*.4;g.add(b);
   const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffe0b0,...ADD,opacity:.2}));gl.scale.set(.14,.12,1);gl.position.copy(b.position);g.add(gl)}
  // 街灯
  const lampM=new THREE.MeshStandardMaterial({color:0x50535e,metalness:.6,roughness:.4});const lamps=[];
@@ -290,7 +291,7 @@ const RIDGE='float ridge(float x,float s,float h){return h+.08*sin(x*1.3+s)+.05*
  const bok=[];for(let i=0;i<10;i++){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:[0xffc27a,0xff8fc8,0x8fc0ff][i%3],...ADD,opacity:.12}));const sz=rnd(.08,.16);sp.scale.set(sz,sz,1);
   sp.position.set(rnd(-.35,.35),fy+rnd(.05,.5),rnd(-3.5,-1.5));sp.userData.p=rnd(0,6.28);g.add(sp);bok.push(sp)}
  g.add(contactShadow(.35));
- fx.o={g,open:true,back:[0,0],lift:0,light:[0x8a96ff,0x101020,.6,0xffe2c0,.6],rims:[2.2,2.2],rimCol:[0xff6fa8,0x5fd0ff],
+ fx.o={g,open:true,back:[0,0],lift:0,light:[0x8a96ff,0x101020,.6,0xffe2c0,.6],rims:[1.4,1.4],rimCol:[0xffb0c8,0x8fd8ff],
   tick:(t)=>{road.material.uniforms.t.value=t;blades.forEach((b,i)=>b.material.opacity=.18+.06*Math.sin(t*1.3+i*2.1)+(i%5===0?.08*(Math.sin(t*7+i)>.6?1:0):0));bok.forEach(b=>b.material.opacity=.08+.06*(.5+.5*Math.sin(t*.6+b.userData.p)))}};}
 
 // P 夏の砂浜（壁なし。太陽と入道雲、巻き波、パラソル）
