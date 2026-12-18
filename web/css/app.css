@@ -232,3 +232,19 @@ button.ar-btn { border: 0; font: inherit; font-size: 17px; font-weight: 700; cur
 .kc-tx small { color: var(--muted); font-size: 12px; }
 .kc-badge { position: absolute; left: 8px; top: 8px; display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 11px; font-weight: 700; }
 .kc-badge svg { width: 12px; height: 12px; }
+
+/* みんなに見せる（12時間・下のバー） */
+.app.full:has(.bottom .share) main { padding-bottom: 220px; }
+.share { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 13px 14px; border-radius: 14px; border: 1.5px dashed #b9b2d6; background: var(--accent-soft); color: #3f27b3; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; margin-bottom: 4px; }
+.share.on { position: relative; overflow: hidden; justify-content: flex-start; border: 0; background: #e6f6ee; color: #0d7a4e; font-size: 13px; padding: 10px 10px 13px 14px; cursor: default; }
+.share .dot { width: 9px; height: 9px; border-radius: 50%; background: #14a86b; flex: none; box-shadow: 0 0 0 4px rgba(20,168,107,.18); }
+.share .grow { text-align: start; min-width: 0; display: flex; flex-direction: column; line-height: 1.35; }
+.share .grow small { font-size: 12px; font-weight: 500; }
+.share-stop { flex: none; border: 1px solid rgba(13,122,78,.35); background: #fff; color: #0d7a4e; border-radius: 999px; padding: 7px 14px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.share .sbar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(20,168,107,.15); }
+.share .sbar i { display: block; height: 100%; background: #14a86b; transition: width .3s; }
+.toast { position: fixed; left: 50%; bottom: calc(190px + env(safe-area-inset-bottom)); transform: translate(-50%, 16px); opacity: 0; z-index: 1000;
+  max-width: min(92vw, 420px); padding: 12px 18px; border-radius: 14px; background: #1c1b22; color: #fff; font-size: 14px; line-height: 1.5;
+  box-shadow: 0 8px 24px rgba(28,27,34,.28); transition: opacity .25s, transform .25s; pointer-events: none; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+@media (prefers-reduced-motion: reduce) { .toast, .share .sbar i { transition: none; } }
