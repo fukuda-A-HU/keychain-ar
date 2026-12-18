@@ -195,6 +195,7 @@ function makeRecess(iw, ih, D) {
   // 窓のふち（凹みの入り口をはっきりさせる細い枠）
   const rim = new THREE.Mesh(new THREE.ShapeGeometry(rect(iw + 0.024, ih + 0.024)), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 }));
   rim.position.z = 0.001;
+  rim.name = 'winRim';
   group.add(rim);
   // 箱の内側（奥・床・天井・左右）。奥ほど明るく、上と横は少し暗くして凹んで見せる
   const walls = new THREE.Group();
@@ -256,6 +257,7 @@ async function runMindAR({ images, markerKey, vrmP, motionsP }) {
   const { renderer, scene, camera } = mindar;
   const stage = makeStage(scene, vrm, motions, camera);
   sceneSel.stage = stage;
+  const winRim = scene.getObjectByName('winRim'); if (winRim) winRim.visible = false;
   if (motions) showCredit('creditMotion');
   setupMotionChips(motions);
   stage.warm(renderer, camera).then(setupSceneChips);
@@ -474,6 +476,8 @@ function makeOutlineFit(vrm) {
   };
 }
 
+const WIN_BG = 0xf7f7f9;
+
 async function runWindow({ vrmP, motionsP }) {
   const vrm = await vrmP;
   const motions = await motionsP;
@@ -483,11 +487,15 @@ async function runWindow({ vrmP, motionsP }) {
   // 描画の細かさ。最初は 1.5 倍まで。遅いときは下の見張りで 1 倍まで下げる
   let ratio = Math.min(devicePixelRatio || 1, 1.5);
   renderer.setPixelRatio(ratio);
-  renderer.setClearColor(0x16151c, 1);
+  renderer.setClearColor(WIN_BG, 1); // 3Dで見るは白い地に、角の丸い穴を開けた窓（額縁 案B）
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   const canvas = renderer.domElement;
   canvas.id = 'winCanvas';
   $('arContainer').appendChild(canvas);
+  // 窓のふち：角を丸め、内側に影を落とす。窓は画面の面にあるので、画面の上に重ねた枠で形を作る
+  const frameEl = document.createElement('div');
+  frameEl.id = 'winFrame';
+  $('arContainer').appendChild(frameEl);
   canvas.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(50, 1, 0.01, 20);
@@ -647,6 +655,18 @@ async function runWindow({ vrmP, motionsP }) {
     const b = view.ay - h / (2 * view.z), t = view.ay + h / (2 * view.z);
     camera.projectionMatrix.makePerspective((l - ex) * n / z, (r - ex) * n / z, (t - ey) * n / z, (b - ey) * n / z, n, f);
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+    placeFrame();
+  }
+
+  // 窓（画面の面にある iw×ih の穴）が、ズーム中の表示でどこに来るかを求めて枠を重ねる
+  let frameCss = '';
+  function placeFrame() {
+    const ww = iw * pose.s.x, wh = ih * pose.s.x;
+    const cx = (0 - view.ax) * view.z, cy = (pose.p.y - view.ay) * view.z;
+    const k = view.z / PX_M;
+    const left = innerWidth / 2 + cx / PX_M - ww * k / 2, top = innerHeight / 2 - cy / PX_M - wh * k / 2;
+    const css = `left:${left.toFixed(1)}px;top:${top.toFixed(1)}px;width:${(ww * k).toFixed(1)}px;height:${(wh * k).toFixed(1)}px;border-radius:${(22 * Math.min(view.z, 2)).toFixed(1)}px`;
+    if (css !== frameCss) { frameEl.style.cssText = css; frameCss = css; }
   }
 
   // 1秒ごとに描けた回数を数え、50回に届かない状態が2回続いたら描画を粗くする

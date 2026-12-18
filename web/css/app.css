@@ -248,3 +248,12 @@ button.ar-btn { border: 0; font: inherit; font-size: 17px; font-weight: 700; cur
   box-shadow: 0 8px 24px rgba(28,27,34,.28); transition: opacity .25s, transform .25s; pointer-events: none; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 @media (prefers-reduced-motion: reduce) { .toast, .share .sbar i { transition: none; } }
+
+/* 3Dで見る：白い地に、角の丸い穴を開けた窓（額縁 案B） */
+body.ar.window-mode { background: #f7f7f9; }
+#winFrame { position: fixed; pointer-events: none; z-index: 1;
+  box-shadow: 0 0 0 200vmax #f7f7f9, inset 0 10px 18px rgba(0,0,0,.18), inset 0 2px 3px rgba(0,0,0,.12), inset 0 -1px 0 rgba(255,255,255,.9); }
+.window-mode .motions .chip { background: #fff; color: #2a2833; border-color: #dcd9e4; }
+.window-mode .motions .chip.on { background: #1c1b22; color: #fff; border-color: #1c1b22; }
+.window-mode .credit { color: rgba(28,27,34,.6); background: rgba(255,255,255,.7); }
+.window-mode .bar .pill { box-shadow: 0 1px 3px rgba(28,27,34,.12); }
