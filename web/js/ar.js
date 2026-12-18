@@ -150,6 +150,7 @@ function makeStage(scene, vrm, motions, camera) {
       const was = root.visible;
       root.visible = true;
       recess.walls.visible = recess.shadow.visible = true;
+      scenes.useRenderer?.(renderer);
       scenes.showAll();
       if (BGX.has('warm')) { setScene(sceneSel.key); return; }
       scene.updateMatrixWorld(true);
@@ -479,8 +480,10 @@ async function runWindow({ vrmP, motionsP }) {
   const motions = await motionsP;
   document.body.classList.add('window-mode');
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  // 描画の細かさ。最初は 1.5 倍まで。遅いときは下の見張りで 1 倍まで下げる
+  let ratio = Math.min(devicePixelRatio || 1, 1.5);
+  renderer.setPixelRatio(ratio);
   renderer.setClearColor(0x16151c, 1);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   const canvas = renderer.domElement;
@@ -553,11 +556,33 @@ async function runWindow({ vrmP, motionsP }) {
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   }
 
+  // 1秒ごとに描けた回数を数え、50回に届かない状態が2回続いたら描画を粗くする
+  let frames = 0, fps = 0, slow = 0, t0 = performance.now(), detMs = 0;
+  const startAt = t0;
+  function watchFps() {
+    frames++;
+    const now = performance.now();
+    if (now - t0 < 1000) return;
+    fps = frames * 1000 / (now - t0);
+    frames = 0; t0 = now;
+    if (now - startAt < 3000) return; // 始めは準備で重いので数えない
+    slow = fps < 50 ? slow + 1 : 0;
+    if (slow >= 2 && ratio > 1) {
+      ratio = Math.max(1, ratio - 0.25);
+      renderer.setPixelRatio(ratio);
+      fit();
+      slow = 0;
+    }
+  }
+
   renderer.setAnimationLoop(() => {
     const dt = Math.min(clock.getDelta(), 1 / 15);
+    watchFps();
     let target = null;
     if (face) {
+      const d0 = performance.now();
       try { face.update(); } catch (e) { console.warn(e); }
+      detMs = detMs * 0.9 + (performance.now() - d0) * 0.1;
       target = face.eye();
       const lost = !target;
       if (lost !== lostShown) { lostShown = lost; msg(lost ? '画面を顔に向けてください' : ''); }
@@ -568,7 +593,7 @@ async function runWindow({ vrmP, motionsP }) {
     stage.step(pose);
     fitOutline();
     renderer.render(scene, camera);
-    if (dbg) dbg.textContent = `目 x ${(eye.x * 100).toFixed(1)} y ${(eye.y * 100).toFixed(1)} z ${(eye.z * 100).toFixed(1)} cm\n顔 ${target ? 'あり' : 'なし'}${flip ? ' 左右反転' : ''}`;
+    if (dbg) dbg.textContent = `${fps.toFixed(0)} fps 細かさ ${ratio.toFixed(2)} 顔の検出 ${detMs.toFixed(1)} ms\n目 x ${(eye.x * 100).toFixed(1)} y ${(eye.y * 100).toFixed(1)} z ${(eye.z * 100).toFixed(1)} cm\n顔 ${target ? 'あり' : 'なし'}${flip ? ' 左右反転' : ''}`;
   });
   setupUi({ reset: () => stage.snapNext() });
   addEventListener('pagehide', () => { renderer.setAnimationLoop(null); face?.stop(); });
@@ -624,16 +649,18 @@ function stop8thWall() {
 }
 
 async function main() {
-  msg('キーホルダーの絵を読み込み中…');
-  const { images, markerKey } = await api.markerImages(k);
-  if (!images.length && forced !== 'window') throw new Error('ARの目印がまだ登録されていません');
+  const win = forced === 'window';
+  msg(win ? 'キャラクターを読み込み中…' : 'キーホルダーの絵を読み込み中…');
+  // 3Dで見るは絵を目印に使わないので、目印の画像は取りに行かない
+  const { images, markerKey } = win ? { images: [], markerKey: '' } : await api.markerImages(k);
+  if (!images.length && !win) throw new Error('ARの目印がまだ登録されていません');
   const vrmP = api.modelUrl(k).then((url) => loadVrm(url));
   vrmP.catch(() => {}); // 失敗はそれぞれのエンジンの中で受け取る
   // 公式モーションは読めなければ待機の動きのまま（null）
   const motionsP = vrmP.then((vrm) => loadMotions(vrm), () => null);
   const ctx = { images, markerKey, vrmP, motionsP };
 
-  if (forced === 'window') return runWindow(ctx);
+  if (win) return runWindow(ctx);
   if (forced === 'mindar') return runMindAR(ctx);
   if (forced === '8thwall') return run8thWall(ctx);
   try {
