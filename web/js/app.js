@@ -97,11 +97,93 @@ function route(t) {
 
 // ───────────── 自分のキーホルダーの一覧（k なし） ─────────────
 
+// トップ（ログイン前）の説明。文言は Sarashina で校正済み
+const ABOUT_HTML = `<section id="about" lang="ja">
+<style>
+#about{--ac:#3B4FD8;--tx:#1C1C22;--sub:#55556A;--line:#E4E4EB;max-width:480px;margin:0 auto;padding:20px 16px 40px;display:flex;flex-direction:column;gap:16px;color:var(--tx);font-family:"Noto Sans JP",system-ui,sans-serif}
+#about h1,#about h2,#about h3,#about p{margin:0}
+#about a{color:var(--ac)}
+#about .card{background:#fff;border:1px solid var(--line);border-radius:20px}
+#about .hero{width:auto;aspect-ratio:auto;overflow:visible;padding:24px 20px;display:flex;flex-direction:column;gap:16px}
+#about .hero h1{font-size:24px;line-height:1.45}
+#about .lead{font-size:15px;line-height:1.8;color:#4A4A5A}
+#about .hint{font-size:13px;line-height:1.7;color:var(--sub);background:#F4F4F8;border-radius:12px;padding:10px 12px}
+#about .btn{display:flex;align-items:center;justify-content:center;min-height:50px;border-radius:999px;font:inherit;font-size:15px;text-decoration:none;cursor:pointer}
+#about .btn.primary{border:none;background:var(--ac);color:#fff;font-weight:700}
+#about .btn.ghost{border:1px solid #D6D6E0;background:#fff;color:var(--tx)}
+#about .btns{display:flex;flex-direction:column;gap:10px}
+#about h2{font-size:18px;padding:8px 4px 0}
+#about .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#about .feat{border-radius:16px;padding:16px 14px;display:flex;flex-direction:column;gap:8px}
+#about .feat h3{font-size:14px;line-height:1.5}
+#about .feat p{font-size:12.5px;line-height:1.7;color:var(--sub)}
+#about .list{padding:4px 18px}
+#about .row{display:flex;gap:14px;padding:16px 0;border-bottom:1px solid #EDEDF2}
+#about .row:last-child{border-bottom:none}
+#about .num{flex:none;width:32px;height:32px;border-radius:999px;background:var(--ac);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center}
+#about .row h3{font-size:15px;margin-bottom:4px}
+#about .row p,#about .faq p{font-size:13px;line-height:1.75;color:var(--sub)}
+#about .faq{padding:14px 0;border-bottom:1px solid #EDEDF2;display:flex;flex-direction:column;gap:6px}
+#about .faq:last-child{border-bottom:none}
+#about .faq h3{font-size:14px;line-height:1.6}
+#about .get{padding:18px;display:flex;flex-direction:column;gap:12px;font-size:14px;line-height:1.8}
+#about .next{font-size:13px;font-weight:500;background:#EEF0FC;border-radius:12px;padding:10px 12px}
+#about footer{padding:12px 4px 0;font-size:11.5px;line-height:1.7;color:var(--sub);display:flex;flex-direction:column;gap:8px}
+#about footer nav{display:flex;flex-wrap:wrap;gap:6px 16px}
+main>#about{padding-left:0;padding-right:0}
+@media (min-width:600px){#about{max-width:560px}}
+</style>
+
+<div class="card hero">
+  <h1>好きな画像のキーホルダーから、キャラクターがARで飛び出す。</h1>
+  <p class="lead">VketRealの会場で作れる写真入りのキーホルダーです。付いている電子タグにスマホをかざしてログインすると、キーホルダーの絵柄を目印にあなたのVRoidキャラクターが現れます。</p>
+  <p class="hint">キーホルダーのタグにスマホをタッチすると、ページが開きます。</p>
+  <div class="btns">
+    <button type="button" id="aboutLogin" class="btn primary">持ち主の方はログイン</button>
+    <a class="btn ghost" href="https://print-form.a-kun-xr.com/">受付フォームで作る</a>
+  </div>
+</div>
+
+<h2>できること</h2>
+<div class="grid">
+  <div class="card feat"><h3>自分のキャラクターをARで表示</h3><p>VRoid Hubのモデルを選ぶと、キーホルダーの絵柄を目印にキャラクターが現れます。表面・裏面のどちらでも使えます。</p></div>
+  <div class="card feat"><h3>モーションで動かす</h3><p>あいさつやVサインなど、7種類のモーションを切り替えられます。</p></div>
+  <div class="card feat"><h3>画面の中で3D表示</h3><p>前面のカメラで顔の位置を追いかけて、画面の奥の箱にいるキャラクターを立体的に見られます。</p></div>
+  <div class="card feat"><h3>友だちにも見せられる</h3><p>ほかの人がタグにタッチすると、持ち主が選んだキャラクターを見られます。</p></div>
+</div>
+
+<h2>使い方</h2>
+<div class="card list">
+  <div class="row"><span class="num">1</span><div><h3>タグにタッチ</h3><p>キーホルダーの電子タグにスマホをかざすと、このページが開きます。最初にタッチした人が持ち主として登録されます。</p></div></div>
+  <div class="row"><span class="num">2</span><div><h3>キャラクターを選ぶ</h3><p>メールアドレスでログインし、VRoid Hubと連携して、表示するモデルを選びます。</p></div></div>
+  <div class="row"><span class="num">3</span><div><h3>ARで見る</h3><p>「ARで表示」を押し、モデルの利用条件を確認してから、カメラをキーホルダーに向けます。</p></div></div>
+</div>
+
+<h2>キーホルダーの入手方法</h2>
+<div class="card get">
+  <p>VketRealのA-kun Factoryブースで、好きな画像を印刷して作れます。事前受付は<a href="https://print-form.a-kun-xr.com/">受付フォーム</a>からどうぞ。</p>
+  <p class="next">次の出展：VketReal 2026 Winter（新宿）12月19日（土）</p>
+</div>
+
+<h2>よくある質問</h2>
+<div class="card list">
+  <div class="faq"><h3>VRoidのモデルを持っていなくても使えますか？</h3><p>VRoid Hubのアカウントが必要です。自分で投稿したモデルや、作者が利用を許可しているモデルを選べます。</p></div>
+  <div class="faq"><h3>持ち主以外も見られますか？</h3><p>タグにタッチすると、持ち主が選んだキャラクターを見られます。pixivへのログインをお願いする場合があります。</p></div>
+  <div class="faq"><h3>タグが反応しません</h3><p>iPhoneは本体の上部、Androidは背面の中央あたりをタグに近づけてください。AndroidはNFCをオンにしてください。</p></div>
+  <div class="faq"><h3>持ち主を変えたいときは？</h3><p>運営に連絡いただければ、持ち主の登録を外せます。</p></div>
+</div>
+
+<footer>
+  <p><b>クレジット</b></p>
+  <p>キャラクターモデル：VRoid Hub（ピクシブ株式会社）<br>キャラクターアニメーション：ピクシブ株式会社 VRoidプロジェクト<br>AR：Powered by 8th Wall</p>
+  <p>本サービスは個人が運営しており、ピクシブ株式会社の公式サービスではありません。</p>
+  <nav><a href="/terms">利用規約</a><a href="/privacy">プライバシーポリシー</a><a href="/contact">お問い合わせ</a></nav>
+</footer>
+</section>`;
+
 async function home() {
   if (!api.isLoggedIn()) {
-    return show(`<section class="card center"><p class="big">プリントキーホルダー</p>
-      <p class="muted">キーホルダーのタグにスマホをタッチすると開きます。</p></section>
-      <button class="btn btn-ghost" id="login">持ち主の方はログイン</button>`) || on('#login', () => loginScreen({ after: home }));
+    return show(ABOUT_HTML) || on('#aboutLogin', () => loginScreen({ after: home }));
   }
   loading();
   let r;
