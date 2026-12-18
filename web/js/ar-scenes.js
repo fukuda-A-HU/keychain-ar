@@ -77,7 +77,7 @@ function bakeCloud(cs) {
 
 // camera: AR のカメラ（雪の向き・粒の大きさに使う）
 // figW: T ポーズのキャラの横幅（見本の単位）
-export function makeScenes({ camera, figW, hemi, sun }) {
+export function makeScenes({ camera, figW, hemi, sun, skip = new Set() }) {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const W = 0.75, H = 1.0, B = 0.045, iw = W - 2 * B, ih = H - 2 * B, D = 0.75, floorY = -ih / 2, fy = floorY, Z = -D * 0.5;
   const R0 = Math.min(iw * 0.42, figW * 0.55);
@@ -88,7 +88,8 @@ export function makeScenes({ camera, figW, hemi, sun }) {
   rimL.position.set(-2, 1.2, -2.5); rimR.position.set(2, 1.2, -2.5);
   const rimTarget = new THREE.Object3D(); rimTarget.position.set(0, 0, Z);
   rimL.target = rimTarget; rimR.target = rimTarget;
-  root.add(rimL, rimR, rimTarget);
+  root.add(rimTarget);
+  if (!skip.has('light')) root.add(rimL, rimR);
   // 粒（点）の大きさを画面の高さに合わせる
   const PS = { value: 1 };
   const ADD = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
@@ -349,6 +350,7 @@ const RIDGE='float ridge(float x,float s,float h){return h+.08*sin(x*1.3+s)+.05*
   tick:(t)=>{sky.material.uniforms.t.value=t;beach.material.uniforms.t.value=t;}};}
 
 
+  if (skip.has('fx')) { for (const n of Object.keys(fx)) delete fx[n]; root.remove(room); }
   Object.values(fx).forEach((f) => { f.g.visible = false; root.add(f.g); });
   const BOX_LIGHT = [0xffffff, 0x8877aa, 1.6, 0xffffff, 1.4];
   const DEF = { open: false, wall: 0x05060c, floor: true, rims: [0, 0] };

@@ -27,6 +27,9 @@ const sceneSel = { key: 'box', stage: null };
 // 調べるための切り替え（URL に付ける）。bg=0 は背景の仕組みを丸ごと使わない、dbg=1 は画面の左上に様子を出す
 const NO_BG = params.get('bg') === '0';
 const DBG = params.get('dbg') === '1';
+// 調べるため：背景の仕組みの一部だけを外す（例 &bgx=light,mirror）。light 色つきの光 / mirror 床の映り込み /
+// fx 背景の絵 / warm 始めの準備 / chips 背景のボタン
+const BGX = new Set((params.get('bgx') || '').split(',').filter(Boolean));
 
 // キャラと揺れもの（髪・スカートなど）の準備。どちらのエンジンでも同じものを使う
 function makeStage(scene, vrm, motions, camera) {
@@ -66,7 +69,7 @@ function makeStage(scene, vrm, motions, camera) {
   // 背景（白いスタジオ・雪の夜など）。'box' はいつもの箱
   const scenes = NO_BG
     ? { group: new THREE.Group(), choose: () => ({ reflect: false }), tick() {} }
-    : makeScenes({ camera, figW: t.w * k * 0.75, hemi, sun });
+    : makeScenes({ camera, figW: t.w * k * 0.75, hemi, sun, skip: BGX });
   root.add(scenes.group);
   // 床への映り込み：キャラの写しを床で上下に反転して置き、毎フレーム同じ姿勢にそろえる
   let mirror = null;
@@ -101,7 +104,7 @@ function makeStage(scene, vrm, motions, camera) {
     recess.walls.visible = box;
     recess.shadow.visible = box;
     const { reflect } = scenes.choose(key);
-    if (reflect && !mirror) {
+    if (reflect && !mirror && !BGX.has('mirror')) {
       try { mirror = makeMirror(); } catch (e) { console.warn('映り込みを作れませんでした', e); mirror = false; }
     }
     if (mirror) mirror.flip.visible = reflect;
@@ -185,7 +188,8 @@ function makeStage(scene, vrm, motions, camera) {
       root.visible = true;
       recess.walls.visible = recess.shadow.visible = true;
       scenes.showAll();
-      if (!NO_BG && mirror === null) {
+      if (BGX.has('warm')) { setScene(sceneSel.key); return; }
+      if (!NO_BG && mirror === null && !BGX.has('mirror')) {
         try { mirror = makeMirror(); } catch (e) { console.warn('映り込みを作れませんでした', e); mirror = false; }
       }
       if (mirror) mirror.flip.visible = true;
@@ -436,7 +440,7 @@ async function run8thWall({ images, markerKey, vrmP, motionsP }) {
     if (!r) return;
     const now = performance.now();
     if (!(r.repeatFrame || (r.videoTime != null && r.videoTime === lastVt))) { lastNew = now; lastVt = r.videoTime; return; }
-    if (placed && now - lastNew > 1500) {
+    if (placed && !DBG && now - lastNew > 1500) {
       lastNew = now;
       replace('カメラの映像が止まったので置き直します。キーホルダーの絵を映してください');
     }
@@ -538,7 +542,7 @@ function setupMotionChips(motions) {
 // 背景の切り替えボタン（モーションと同じ並び。上の段に出す）
 function setupSceneChips() {
   const box = $('scenes');
-  if (NO_BG || !box || box.dataset.ready) return; // 古い ar.html が残っているときは出さない（AR は止めない）
+  if (NO_BG || BGX.has('chips') || !box || box.dataset.ready) return; // 古い ar.html が残っているときは出さない（AR は止めない）
   box.dataset.ready = '1';
   for (const s of SCENES) {
     const b = document.createElement('button');
@@ -679,7 +683,7 @@ function makeDebug() {
       const now = performance.now();
       if (now - t0 >= 1000) {
         const s = (now - t0) / 1000;
-        text = `描画 ${(frames / s).toFixed(0)}/s\nカメラ新 ${(camNew / s).toFixed(0)}/s 同 ${(camSame / s).toFixed(0)}/s\n時刻 ${lastVt == null ? '-' : Number(lastVt).toFixed(2)}\nGLエラー ${errs}${lastErr ? ' (0x' + lastErr.toString(16) + ')' : ''}\n置いた ${placed ? 'はい' : 'いいえ'} 背景 ${NO_BG ? 'なし' : sceneSel.key}`;
+        text = `描画 ${(frames / s).toFixed(0)}/s\nカメラ新 ${(camNew / s).toFixed(0)}/s 同 ${(camSame / s).toFixed(0)}/s\n時刻 ${lastVt == null ? '-' : Number(lastVt).toFixed(2)}\nGLエラー ${errs}${lastErr ? ' (0x' + lastErr.toString(16) + ')' : ''}\n置いた ${placed ? 'はい' : 'いいえ'} 背景 ${NO_BG ? 'なし' : sceneSel.key}${BGX.size ? ' 外す ' + [...BGX].join(',') : ''}`;
         el.textContent = text;
         frames = camNew = camSame = 0; t0 = now;
       }
