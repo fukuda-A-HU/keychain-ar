@@ -56,6 +56,7 @@ const ICON_BACK = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 2
 const ICON_CAM = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
 /** 公開プロフィールと同じ正方形の大きな写真（写真がなければ名前の1文字目） */
 const heroImg = (url, name, empty = '') => (url ? `<img src="${h(url)}" alt="">` : `<div class="hero-empty">${h(Array.from(name || '')[0] || empty)}</div>`);
+const ICON_CLOCK = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
 const ICON_CHEV = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
 
 // 登録をはじめたときの合札（30 分だけ有効。タブを閉じると消える）
@@ -778,7 +779,7 @@ function toast(msg) {
 
 function ownerScreen(kc, count) {
   setSetup(false);
-  const arOn = !!kc.arUntil;
+  const arOn = !!remaining(kc.arUntil);
   const todo = [];
   if (!kc.hasFront) todo.push('<button class="btn btn-ghost btn-small" id="doFront">ARの目印（表）を撮る</button>');
   if (!kc.character) todo.push('<button class="btn btn-ghost btn-small" id="doChara">キャラを選ぶ</button>');
@@ -790,15 +791,7 @@ function ownerScreen(kc, count) {
       ${kc.comment ? `<p class="pcomment">${h(kc.comment)}</p>` : ''}
       ${kc.links.length ? `<div class="plinks">${kc.links.map((l) => plink(l)).join('')}</div>` : ''}
       <div class="osec">持ち主だけに見えています</div>
-      <section class="opanel${arOn ? ' on' : ''}">
-        ${todo.length ? `<div class="big-s">みんなに見せる</div><p class="muted small">見せるには、先にこれを済ませてください。</p><div class="row wrap todo">${todo.join('')}</div>` : arOn ? `
-        <div class="row"><span class="dot"></span><div class="grow big-s">みんなに見せています</div></div>
-        <p class="accent small" id="left">${h(remaining(kc.arUntil))}</p>
-        <div class="sbar"><i id="sbar" style="width:${Math.round(leftRatio(kc.arUntil) * 100)}%"></i></div>
-        <button class="btn btn-ghost" id="stop" type="button">今すぐやめる</button>` : `
-        <div class="grow"><div class="big-s">今は見せていません</div><p class="muted small">見せている間は、タッチした人に「ARでキャラを見る」と「3Dで見る」が出ます。</p></div>
-        <button class="btn btn-primary" id="share" type="button">みんなに見せる</button>`}
-      </section>
+      ${todo.length ? `<section class="opanel"><div class="big-s">みんなにキャラを見せる</div><p class="muted small">見せるには、先にこれを済ませてください。</p><div class="row wrap todo">${todo.join('')}</div></section>` : ''}
       <div class="omenu">
         ${row('chara', kc.character ? 'キャラを変える' : 'キャラを選ぶ', kc.character ? `今は ${kc.character.name}` : '', kc.character ? `<img src="${h(kc.character.thumb)}" alt="">` : '')}
         ${!kc.isDemo ? row('front', 'ARの目印（表）を撮り直す') + row('back', 'ARの目印（裏）を撮り直す') : ''}
@@ -810,6 +803,8 @@ function ownerScreen(kc, count) {
         <a href="/">${count > 1 ? `ほかのキーホルダー（${count - 1}個）を見る` : '自分のキーホルダーを見る'}${ICON_CHEV}</a></div>
     </div>
     <div class="bottom">
+      ${kc.character && kc.hasFront ? (arOn ? `<div class="share on"><span class="dot"></span><span class="grow"><b>みんなに見せています</b><small id="left">${h(remaining(kc.arUntil))}</small></span><button class="share-stop" id="stop" type="button">やめる</button><i class="sbar"><i id="sbar" style="width:${Math.round(leftRatio(kc.arUntil) * 100)}%"></i></i></div>`
+        : `<button class="share" id="share" type="button">${ICON_CLOCK}みんなにキャラを見せる</button>`) : ''}
       ${kc.character && kc.hasFront ? `<div class="ar-pair"><a class="ar-btn" href="ar.html?k=${h(kc.keychainId)}">${ICON_CUBE}ARで自分のキャラを見る</a>
       <a class="ar-btn ar-btn-sub" href="ar.html?k=${h(kc.keychainId)}&engine=window">3Dで見る</a></div>` : ''}
       <button class="link-btn" id="logout">ログアウト</button>
@@ -819,8 +814,8 @@ function ownerScreen(kc, count) {
     ownerScreen(r.keychain, count);
     toast(msg);
   });
-  on('#share', (e) => setAr('12h', e.currentTarget, 'これから12時間、みんなに見せます。いつでも取り消せます。'));
-  on('#stop', (e) => setAr('off', e.currentTarget, '見せるのをやめました。'));
+  on('#share', (e) => setAr('12h', e.currentTarget, 'これから12時間、みんなにキャラを見せます。いつでも取り消せます。'));
+  on('#stop', (e) => setAr('off', e.currentTarget, 'キャラを見せるのをやめました。'));
   if (arOn) {
     const tick = setInterval(() => {
       const t = remaining(kc.arUntil);
