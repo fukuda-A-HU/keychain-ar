@@ -212,14 +212,14 @@ const RIDGE='float ridge(float x,float s,float h){return h+.08*sin(x*1.3+s)+.05*
 {const g=new THREE.Group();
  const v=vista(RIDGE+`uniform float t;varying vec2 p;
   void main(){float y=p.y+2.15;vec3 sky=mix(vec3(1.,.62,.32),vec3(.98,.42,.38),smoothstep(0.,.5,y));sky=mix(sky,vec3(.45,.27,.55),smoothstep(.4,1.4,y));sky=mix(sky,vec3(.14,.11,.3),smoothstep(1.3,2.4,y));
-   vec2 sc=vec2(-.15,-2.15+.3);float d=length(p-sc);sky+=vec3(1.,.8,.45)*(.55*exp(-d*3.)+.25*exp(-abs(y-.2)*6.));vec3 c=mix(sky,vec3(1.,.93,.7),smoothstep(.17,.16,d));
+   vec2 sc=vec2(-.15,-2.15+.3);float d=length(p-sc);sky+=vec3(1.,.8,.45)*(.3*exp(-d*3.)+.12*exp(-abs(y-.2)*6.));vec3 c=mix(sky,vec3(1.,.93,.7),smoothstep(.17,.16,d));
    float r1=ridge(p.x*.8,2.,.36),r2=ridge(p.x*1.3,5.,.2),r3=ridge(p.x*2.,8.,.07);
    if(y<r1)c=mix(vec3(.42,.24,.42),c,.25);if(y<r2)c=vec3(.28,.16,.32);if(y<r3)c=vec3(.16,.09,.2);if(y<0.)c=vec3(.13,.08,.16);
    gl_FragColor=vec4(c,1.);}`);g.add(v);
  g.add(ground(0x2a1a2e,0x4a2a3e));
  const sh=contactShadow(.4);sh.scale.set(.6,3.,1);sh.position.z=Z+R0*1.2;g.add(sh);
- const dust=fallPts(reduce?40:90,0xffd2a0,2.5,.02);{const pa=dust.geometry.attributes.position;for(let i=0;i<pa.count;i++){pa.setX(i,rnd(-1,1));pa.setZ(i,rnd(-FAR*.6,-.05))}}g.add(dust);
- fx.l={g,open:true,back:[0,0],lift:0,light:[0xffc8a8,0x3a2240,.75,0xffa070,.45],rims:[2.8,2.8],rimCol:[0xffa050,0xff7aa8],
+ const dust=fallPts(reduce?16:35,0x8a6448,1.4,.02);{const pa=dust.geometry.attributes.position;for(let i=0;i<pa.count;i++){pa.setX(i,rnd(-1,1));pa.setZ(i,rnd(-FAR*.6,-.05))}}g.add(dust);
+ fx.l={g,open:true,back:[0,0],lift:0,light:[0xffc8a8,0x3a2240,.6,0xffa070,.35],rims:[1.1,1.1],rimCol:[0xffa050,0xff7aa8],
   tick:(t)=>{dust.material.uniforms.t.value=-t;v.material.uniforms.t.value=t}};}
 
 // O 都会の夜景（壁なし。夜の繁華街の通り。両側にビルと看板、濡れた路面）
