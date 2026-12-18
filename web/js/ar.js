@@ -8,7 +8,6 @@ import { loadVrm, idle, tPoseSize } from './vrm.js';
 import { makeCapture, saveBlob } from './ar-capture.js';
 import { loadMotions, MOTION_CREDIT } from './vrm-motion.js';
 import { makeScenes, SCENES } from './ar-scenes.js';
-import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -26,9 +25,8 @@ const XR_TIMEOUT = 20000;
 const sceneSel = { key: 'box', stage: null };
 // 調べるための切り替え（URL に付ける）。bg=0 は背景の仕組みを丸ごと使わない、dbg=1 は画面の左上に様子を出す
 const NO_BG = params.get('bg') === '0';
-// 調べる表示：本番で試すため、いまはいつも出す（&dbg=0 で消える）。原因が分かったら === '1' に戻す
-const DBG = params.get('dbg') !== '0';
-// 調べるため：背景の仕組みの一部だけを外す（例 &bgx=light,mirror）。light 色つきの光 / mirror 床の映り込み /
+const DBG = params.get('dbg') === '1';
+// 調べるため：背景の仕組みの一部だけを外す（例 &bgx=light,mirror）。light 色つきの光 / mirror 床の映り込み（鏡） /
 // fx 背景の絵 / warm 始めの準備 / chips 背景のボタン
 const BGX = new Set((params.get('bgx') || '').split(',').filter(Boolean));
 
@@ -69,46 +67,14 @@ function makeStage(scene, vrm, motions, camera) {
 
   // 背景（白いスタジオ・雪の夜など）。'box' はいつもの箱
   const scenes = NO_BG
-    ? { group: new THREE.Group(), choose: () => ({ reflect: false }), tick() {} }
+    ? { group: new THREE.Group(), choose() {}, tick() {} }
     : makeScenes({ camera, figW: t.w * k * 0.75, hemi, sun, skip: BGX });
   root.add(scenes.group);
-  // 床への映り込み：キャラの写しを床で上下に反転して置き、毎フレーム同じ姿勢にそろえる
-  let mirror = null;
-  function makeMirror() {
-    const copy = SkeletonUtils.clone(vrm.scene);
-    const src = [], dst = [];
-    vrm.scene.traverse((o) => src.push(o));
-    copy.traverse((o) => { dst.push(o); o.frustumCulled = false; });
-    const flip = new THREE.Group();
-    flip.scale.set(1, -1, 1);
-    flip.position.y = -ih; // 床（-ih/2）を境に上下を反転
-    const inner = new THREE.Group();
-    inner.position.copy(holder.position);
-    inner.add(copy);
-    flip.add(inner);
-    root.add(flip);
-    return {
-      flip,
-      sync() {
-        for (let i = 0; i < src.length; i++) {
-          const a = src[i], b = dst[i];
-          if (!b) break;
-          b.position.copy(a.position); b.quaternion.copy(a.quaternion); b.scale.copy(a.scale);
-          const ma = a.morphTargetInfluences, mb = b.morphTargetInfluences;
-          if (ma && mb) for (let m = 0; m < ma.length; m++) mb[m] = ma[m];
-        }
-      },
-    };
-  }
   function setScene(key) {
     const box = key === 'box';
     recess.walls.visible = box;
     recess.shadow.visible = box;
-    const { reflect } = scenes.choose(key);
-    if (reflect && !mirror && !BGX.has('mirror')) {
-      try { mirror = makeMirror(); } catch (e) { console.warn('映り込みを作れませんでした', e); mirror = false; }
-    }
-    if (mirror) mirror.flip.visible = reflect;
+    scenes.choose(key);
   }
   setScene(sceneSel.key);
 
@@ -177,7 +143,6 @@ function makeStage(scene, vrm, motions, camera) {
       } else {
         vrm.update(dt);
       }
-      if (mirror?.flip.visible) mirror.sync();
       scenes.tick(clock.elapsedTime);
     },
     setScene,
@@ -190,17 +155,13 @@ function makeStage(scene, vrm, motions, camera) {
       recess.walls.visible = recess.shadow.visible = true;
       scenes.showAll();
       if (BGX.has('warm')) { setScene(sceneSel.key); return; }
-      if (!NO_BG && mirror === null && !BGX.has('mirror')) {
-        try { mirror = makeMirror(); } catch (e) { console.warn('映り込みを作れませんでした', e); mirror = false; }
-      }
-      if (mirror) mirror.flip.visible = true;
       scene.updateMatrixWorld(true);
       const texs = new Set();
       root.traverse((o) => {
         const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
         for (const m of ms) {
-          for (const v of Object.values(m)) if (v && v.isTexture) texs.add(v);
-          if (m.uniforms) for (const u of Object.values(m.uniforms)) if (u?.value?.isTexture) texs.add(u.value);
+          for (const v of Object.values(m)) if (v && v.isTexture && !v.isRenderTargetTexture) texs.add(v);
+          if (m.uniforms) for (const u of Object.values(m.uniforms)) if (u?.value?.isTexture && !u.value.isRenderTargetTexture) texs.add(u.value);
         }
       });
       let ready = Promise.resolve();
