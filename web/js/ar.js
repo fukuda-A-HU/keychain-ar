@@ -178,6 +178,35 @@ function makeStage(scene, vrm, motions, camera) {
     },
     setScene,
     hide() { root.visible = false; snap = true; fresh = true; },
+    // 背景を切り替えた瞬間に、絵の準備（シェーダーの組み立て・画像の読み込み）で数百ミリ秒止まると、
+    // カメラの映像の取り込みが止まったまま戻らないことがある。そこで始めに全部の背景をまとめて準備しておく
+    async warm(renderer, camera) {
+      const was = root.visible;
+      root.visible = true;
+      recess.walls.visible = recess.shadow.visible = true;
+      scenes.showAll();
+      if (!NO_BG && mirror === null) {
+        try { mirror = makeMirror(); } catch (e) { console.warn('映り込みを作れませんでした', e); mirror = false; }
+      }
+      if (mirror) mirror.flip.visible = true;
+      scene.updateMatrixWorld(true);
+      const texs = new Set();
+      root.traverse((o) => {
+        const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+        for (const m of ms) {
+          for (const v of Object.values(m)) if (v && v.isTexture) texs.add(v);
+          if (m.uniforms) for (const u of Object.values(m.uniforms)) if (u?.value?.isTexture) texs.add(u.value);
+        }
+      });
+      let ready = Promise.resolve();
+      try {
+        ready = renderer.compileAsync ? renderer.compileAsync(scene, camera) : (renderer.compile(scene, camera), ready);
+      } catch (e) { console.warn('シェーダーを準備できませんでした', e); }
+      root.visible = was;
+      setScene(sceneSel.key);
+      texs.forEach((tx) => { try { renderer.initTexture(tx); } catch (e) { /* 読み込めない画像は使うときに読む */ } });
+      await ready.catch(() => {});
+    },
   };
 }
 
@@ -265,7 +294,7 @@ async function runMindAR({ images, markerKey, vrmP, motionsP }) {
   sceneSel.stage = stage;
   if (motions) showCredit('creditMotion');
   setupMotionChips(motions);
-  setupSceneChips();
+  stage.warm(renderer, camera).then(setupSceneChips);
   let target = null; // いま見えているアンカー
   images.forEach((_, i) => {
     const anchor = mindar.addAnchor(i);
@@ -392,6 +421,26 @@ async function run8thWall({ images, markerKey, vrmP, motionsP }) {
   let stage = null;
   const dbg = DBG ? makeDebug() : null;
   let gl = null; // three.js の描画に使う WebGL（画像の読み込み設定を毎フレーム戻すため）
+  let warmed = null;
+  // キャラを消して、もう一度絵から置き直す（空間の基準も今のカメラの位置で取り直す）
+  const replace = (text = 'キーホルダーの絵をカメラに映してください') => {
+    placed = false;
+    current = null;
+    stage.hide();
+    XR8.XrController.recenter();
+    msg(text);
+  };
+  // カメラの映像が止まったままになったら、リセットと同じことをして戻す（念のための見張り）
+  let lastVt = null, lastNew = performance.now();
+  const watch = (r) => {
+    if (!r) return;
+    const now = performance.now();
+    if (!(r.repeatFrame || (r.videoTime != null && r.videoTime === lastVt))) { lastNew = now; lastVt = r.videoTime; return; }
+    if (placed && now - lastNew > 1500) {
+      lastNew = now;
+      replace('カメラの映像が止まったので置き直します。キーホルダーの絵を映してください');
+    }
+  };
   const onImage = ({ detail }) => {
     if (!stage || !names.includes(detail.name)) return;
     if (current !== detail.name) stage.snapNext();
@@ -411,13 +460,14 @@ async function run8thWall({ images, markerKey, vrmP, motionsP }) {
         gl = renderer?.getContext?.() || null;
         stage = makeStage(scene, vrm, motions, camera);
         sceneSel.stage = stage;
+        warmed = renderer ? stage.warm(renderer, camera) : Promise.resolve();
         // 最初のカメラの位置（高さ y は 0 より上にする決まり）
         camera.position.set(0, 2, 2);
         XR8.XrController.updateCameraProjectionMatrix({ origin: camera.position, facing: camera.quaternion });
         msg('キーホルダーの絵をカメラに映してください');
         resolve();
       },
-      onProcessGpu: ({ frameStartResult } = {}) => { if (dbg) dbg.cam(frameStartResult); },
+      onProcessGpu: ({ frameStartResult } = {}) => { watch(frameStartResult); if (dbg) dbg.cam(frameStartResult); },
       onUpdate: () => { if (stage) stage.step(placed ? pose : null); },
       // three.js が描いた直後（同じフレームのうち）に写す
       onRender: () => {
@@ -462,16 +512,9 @@ async function run8thWall({ images, markerKey, vrmP, motionsP }) {
   showCredit('creditXr');
   if (motions) showCredit('creditMotion');
   setupMotionChips(motions);
-  setupSceneChips();
+  warmed.then(setupSceneChips);
   setupUi({
-    // キャラを消して、もう一度絵から置き直す（空間の基準も今のカメラの位置で取り直す）
-    reset: () => {
-      placed = false;
-      current = null;
-      stage.hide();
-      XR8.XrController.recenter();
-      msg('キーホルダーの絵をカメラに映してください');
-    },
+    reset: () => replace(),
     capture,
   });
   addEventListener('pagehide', () => XR8.stop());

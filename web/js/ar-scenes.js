@@ -88,7 +88,6 @@ export function makeScenes({ camera, figW, hemi, sun }) {
   rimL.position.set(-2, 1.2, -2.5); rimR.position.set(2, 1.2, -2.5);
   const rimTarget = new THREE.Object3D(); rimTarget.position.set(0, 0, Z);
   rimL.target = rimTarget; rimR.target = rimTarget;
-  rimL.visible = rimR.visible = false; // 使わない背景では光の数に入れない
   root.add(rimL, rimR, rimTarget);
   // 粒（点）の大きさを画面の高さに合わせる
   const PS = { value: 1 };
@@ -372,8 +371,12 @@ const RIDGE='float ridge(float x,float s,float h){return h+.08*sin(x*1.3+s)+.05*
       hemi.color.set(L[0]); hemi.groundColor.set(L[1]); hemi.intensity = L[2]; sun.color.set(L[3]); sun.intensity = L[4];
       const rc = o.rimCol || [0x3ff0ff, 0xff4fd8];
       rimL.intensity = cur ? o.rims[0] : 0; rimR.intensity = cur ? o.rims[1] : 0; rimL.color.set(rc[0]); rimR.color.set(rc[1]);
-      rimL.visible = rimL.intensity > 0; rimR.visible = rimR.intensity > 0;
       return { reflect: !!(cur && cur.refl) };
+    },
+    // 先に準備するため、全部の背景をいったん見える状態にする（雲の絵もここで作る）。戻すときは choose を呼ぶ
+    showAll() {
+      Object.values(fx).forEach((f) => { f.init?.(); f.g.visible = true; });
+      room.visible = true;
     },
     tick(t) {
       if (!cur) return;
