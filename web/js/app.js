@@ -701,7 +701,7 @@ async function pickScreen(kc) {
     $('#pvMsg').classList.remove('hidden');
     try {
       const url = await api.previewModel(id);
-      const vrm = await loadVrm(url, (p) => { if (my === loadSeq) $('#pvMsg').textContent = 'モデルを読み込み中… ' + Math.round(p * 100) + '%'; });
+      const vrm = await loadVrm(url, (p) => { if (my === loadSeq && p != null) $('#pvMsg').textContent = 'モデルを読み込み中… ' + Math.round(p * 100) + '%'; });
       if (my !== loadSeq) return;
       if (pv) pv.dispose();
       const old = $('#pv');

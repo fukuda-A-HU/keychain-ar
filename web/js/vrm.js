@@ -17,7 +17,7 @@ export async function loadVrm(url, onProgress = () => {}) {
     if (done) break;
     chunks.push(value);
     got += value.length;
-    if (total) onProgress(got / total);
+    onProgress(total ? got / total : null, got); // 大きさが分からないときは割合なし（読んだバイト数だけ）
   }
   onProgress(1);
   const blobUrl = URL.createObjectURL(new Blob(chunks));
