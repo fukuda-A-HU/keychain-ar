@@ -15,7 +15,7 @@ const vendor = [
   ['three/build/three.module.js', 'three/three.module.js'],
   ['three/examples/jsm/loaders/GLTFLoader.js', 'three/addons/loaders/GLTFLoader.js'],
   ['three/examples/jsm/utils/BufferGeometryUtils.js', 'three/addons/utils/BufferGeometryUtils.js'],
-  ['three/examples/jsm/utils/SkeletonUtils.js', 'three/addons/utils/SkeletonUtils.js'],
+  ['three/examples/jsm/objects/Reflector.js', 'three/addons/objects/Reflector.js'],
   ['three/examples/jsm/controls/OrbitControls.js', 'three/addons/controls/OrbitControls.js'],
   ['three/examples/jsm/renderers/CSS3DRenderer.js', 'three/addons/renderers/CSS3DRenderer.js'],
   ['three/LICENSE', 'three/LICENSE'],

@@ -2,6 +2,7 @@
 // 単位は見本と同じ（キーホルダーの横幅 0.75、窓の横幅 0.66）。group を 1/0.75 倍してマーカーの単位（横幅 1）にそろえる
 // 絵柄は特定の作品をなぞらず、雰囲気を参考にした独自の描き方。看板の文字は文字風の模様で、実在の店名は入れない
 import * as THREE from 'three';
+import { Reflector } from 'three/addons/objects/Reflector.js';
 
 export const SCENES = [
   { key: 'box', label: 'シンプル' },
@@ -128,9 +129,14 @@ export function makeScenes({ camera, figW, hemi, sun, skip = new Set() }) {
   vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader:'uniform vec3 c;varying vec2 v;void main(){float a=.22+.5*pow(1.-v.y,1.6);float hl=exp(-pow((v.y-.62)*9.,2.))*.12;gl_FragColor=vec4(c+hl,a+hl);}'}));
  fl.rotation.x=-Math.PI/2;fl.position.set(0,fy,-D/2);fl.renderOrder=2;g.add(fl);
+ // 床への映り込み：キャラの写しは作らず、床の下から見た絵を鏡として描く（この背景が見えている間だけ描く）
+ if(!skip.has('mirror')){const rs=Math.min(512,Math.round(innerWidth*Math.min(devicePixelRatio,2)/2));
+  const mir=new Reflector(new THREE.PlaneGeometry(iw,D),{textureWidth:rs,textureHeight:rs,clipBias:.003,color:0xb8b8c0,multisample:0});
+  const rt=mir.getRenderTarget();rt.texture.type=THREE.UnsignedByteType;
+  mir.rotation.x=-Math.PI/2;mir.position.set(0,fy-.0015,-D/2);mir.renderOrder=1;g.add(mir);}
  const sh=contactShadow(.22);sh.renderOrder=3;g.add(sh);
  fx.e={g,back:[0xffffff,0xe4e0ec],wall:col,lift:0,floor:false,light:[0xffffff,0xd9d3e6,1.15,0xffffff,1.1],
-  refl:true,tick:()=>{}};}
+  tick:()=>{}};}
 // F 木もれ日
 {const g=new THREE.Group();
  const dap=tex(x=>{x.clearRect(0,0,128,128);for(let i=0;i<26;i++){const cx=rnd(0,128),cy=rnd(0,128),r=rnd(6,18),gr=x.createRadialGradient(cx,cy,0,cx,cy,r);gr.addColorStop(0,'rgba(255,240,200,.9)');gr.addColorStop(1,'rgba(255,240,200,0)');x.fillStyle=gr;x.fillRect(0,0,128,128)}});
@@ -373,7 +379,6 @@ const RIDGE='float ridge(float x,float s,float h){return h+.08*sin(x*1.3+s)+.05*
       hemi.color.set(L[0]); hemi.groundColor.set(L[1]); hemi.intensity = L[2]; sun.color.set(L[3]); sun.intensity = L[4];
       const rc = o.rimCol || [0x3ff0ff, 0xff4fd8];
       rimL.intensity = cur ? o.rims[0] : 0; rimR.intensity = cur ? o.rims[1] : 0; rimL.color.set(rc[0]); rimR.color.set(rc[1]);
-      return { reflect: !!(cur && cur.refl) };
     },
     // 先に準備するため、全部の背景をいったん見える状態にする（雲の絵もここで作る）。戻すときは choose を呼ぶ
     showAll() {
