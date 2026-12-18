@@ -25,8 +25,7 @@ const XR_TIMEOUT = 20000;
 const sceneSel = { key: 'box', stage: null };
 // 調べるための切り替え（URL に付ける）。bg=0 は背景の仕組みを丸ごと使わない、dbg=1 は画面の左上に様子を出す
 const NO_BG = params.get('bg') === '0';
-// 調べる表示：本番で試すため、いまはいつも出す（&dbg=0 で消える）。原因が分かったら === '1' に戻す
-const DBG = params.get('dbg') !== '0';
+const DBG = params.get('dbg') === '1';
 // 調べるため：背景の仕組みの一部だけを外す（例 &bgx=light,mirror）。light 色つきの光 / mirror 床の映り込み（鏡） /
 // fx 背景の絵 / warm 始めの準備 / chips 背景のボタン
 const BGX = new Set((params.get('bgx') || '').split(',').filter(Boolean));
