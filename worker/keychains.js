@@ -12,7 +12,7 @@ const COMMENT_MAX = 40;
 const LINKS_MAX = 5;           // プロフィールのリンクの数
 const CLAIM_MIN = 30;          // 登録をはじめてから終えるまでの時間（分）
 const IMAGE_MAX_BYTES = 2_500_000;
-export const AR_CHOICES = { 30: 30, 60: 60 };   // 分。ほかに today（今日いっぱい・日本時間）
+export const AR_CHOICES = { 30: 30, 60: 60, '12h': 720 };   // 分。ほかに today（今日いっぱい・日本時間）。画面は 12h だけを使う
 export const LINK_LABELS = ['X', 'Instagram', 'TikTok', 'YouTube', 'BOOTH', 'pixiv', 'VRChat', 'Webサイト', 'リンク'];
 // ▲▲▲ 設定 ▲▲▲
 
@@ -360,7 +360,7 @@ function endOfTodayJst(now) {
   return Math.floor((now + jst) / day) * day + day - jst;
 }
 
-/** ARを見せる：mode = 30 / 60 / today / off */
+/** ARを見せる：mode = 12h / 30 / 60 / today / off */
 export async function arSet(d, ctx) {
   const { account, kc } = await ownKeychain(ctx, d.k);
   const now = Date.now();

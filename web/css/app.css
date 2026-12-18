@@ -232,3 +232,13 @@ button.ar-btn { border: 0; font: inherit; font-size: 17px; font-weight: 700; cur
 .kc-tx small { color: var(--muted); font-size: 12px; }
 .kc-badge { position: absolute; left: 8px; top: 8px; display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 11px; font-weight: 700; }
 .kc-badge svg { width: 12px; height: 12px; }
+
+/* みんなに見せる（12時間） */
+.opanel .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); flex: none; box-shadow: 0 0 0 4px var(--accent-soft); }
+.sbar { height: 6px; border-radius: 999px; background: var(--accent-soft); overflow: hidden; }
+.sbar i { display: block; height: 100%; background: var(--accent); border-radius: inherit; transition: width .3s; }
+.toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translate(-50%, 16px); opacity: 0; z-index: 1000;
+  max-width: min(92vw, 420px); padding: 12px 18px; border-radius: 14px; background: #1c1b22; color: #fff; font-size: 14px; line-height: 1.5;
+  box-shadow: 0 8px 24px rgba(28,27,34,.28); transition: opacity .25s, transform .25s; pointer-events: none; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+@media (prefers-reduced-motion: reduce) { .toast, .sbar i { transition: none; } }

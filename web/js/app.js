@@ -750,14 +750,30 @@ async function pickScreen(kc) {
 
 // ───────────── 持ち主の画面（A6） ─────────────
 
+const SHARE_MS = 12 * 3600000;
+
 function remaining(isoUntil) {
   if (!isoUntil) return '';
-  const ms = new Date(isoUntil).getTime() - Date.now();
+  const end = new Date(isoUntil);
+  const ms = end.getTime() - Date.now();
   if (ms <= 0) return '';
   const min = Math.ceil(ms / 60000);
-  const end = new Date(isoUntil);
-  if (min > 90) return `${end.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' })} まで見せています`;
-  return `あと ${min}分 でオフになります`;
+  const hm = min >= 60 ? `${Math.floor(min / 60)}時間${min % 60 ? `${min % 60}分` : ''}` : `${min}分`;
+  return `あと${hm}（${end.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' })}まで）`;
+}
+
+function leftRatio(isoUntil) {
+  const ms = new Date(isoUntil).getTime() - Date.now();
+  return Math.max(0, Math.min(1, ms / SHARE_MS));
+}
+
+function toast(msg) {
+  document.querySelector('.toast')?.remove();
+  const t = document.createElement('div');
+  t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = msg;
+  document.body.appendChild(t);
+  requestAnimationFrame(() => t.classList.add('show'));
+  setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 300); }, 4200);
 }
 
 function ownerScreen(kc, count) {
@@ -775,15 +791,13 @@ function ownerScreen(kc, count) {
       ${kc.links.length ? `<div class="plinks">${kc.links.map((l) => plink(l)).join('')}</div>` : ''}
       <div class="osec">持ち主だけに見えています</div>
       <section class="opanel${arOn ? ' on' : ''}">
-        <div class="row">
-          <div class="grow"><div class="big-s">キャラを見せる</div><p class="muted small">オンの間は、タッチした人に「ARでキャラを見る」と「3Dで見る」のボタンが出ます。</p></div>
-          <button class="switch${arOn ? ' on' : ''}" id="toggle" role="switch" aria-checked="${arOn}" aria-label="キャラを見せる" ${todo.length ? 'disabled' : ''}><span></span></button>
-        </div>
-        ${todo.length ? `<p class="muted small">キャラを見せるには、先にこれを済ませてください。</p><div class="row wrap todo">${todo.join('')}</div>` : `
-        <div class="seg" role="group" aria-label="見せる時間">
-          <button data-m="30">30分</button><button data-m="60">1時間</button><button data-m="today">今日いっぱい</button>
-        </div>
-        <p class="accent small" id="left">${h(remaining(kc.arUntil))}</p>`}
+        ${todo.length ? `<div class="big-s">みんなに見せる</div><p class="muted small">見せるには、先にこれを済ませてください。</p><div class="row wrap todo">${todo.join('')}</div>` : arOn ? `
+        <div class="row"><span class="dot"></span><div class="grow big-s">みんなに見せています</div></div>
+        <p class="accent small" id="left">${h(remaining(kc.arUntil))}</p>
+        <div class="sbar"><i id="sbar" style="width:${Math.round(leftRatio(kc.arUntil) * 100)}%"></i></div>
+        <button class="btn btn-ghost" id="stop" type="button">今すぐやめる</button>` : `
+        <div class="grow"><div class="big-s">今は見せていません</div><p class="muted small">見せている間は、タッチした人に「ARでキャラを見る」と「3Dで見る」が出ます。</p></div>
+        <button class="btn btn-primary" id="share" type="button">みんなに見せる</button>`}
       </section>
       <div class="omenu">
         ${row('chara', kc.character ? 'キャラを変える' : 'キャラを選ぶ', kc.character ? `今は ${kc.character.name}` : '', kc.character ? `<img src="${h(kc.character.thumb)}" alt="">` : '')}
@@ -800,21 +814,19 @@ function ownerScreen(kc, count) {
       <a class="ar-btn ar-btn-sub" href="ar.html?k=${h(kc.keychainId)}&engine=window">3Dで見る</a></div>` : ''}
       <button class="link-btn" id="logout">ログアウト</button>
     </div>`, { full: true });
-  let mode = sessionStorage.getItem('pk_armode') || '60';
-  const markSeg = () => $$('.seg button').forEach((b) => b.classList.toggle('sel', arOn && b.dataset.m === mode));
-  markSeg();
-  const setAr = (m, btn) => busy(btn, async () => {
+  const setAr = (m, btn, msg) => busy(btn, async () => {
     const r = await api.arSet(kc.keychainId, m);
-    if (m !== 'off') { mode = m; sessionStorage.setItem('pk_armode', m); }
     ownerScreen(r.keychain, count);
+    toast(msg);
   });
-  on('#toggle', (e) => setAr(arOn ? 'off' : mode, e.currentTarget));
-  $$('.seg button').forEach((b) => b.addEventListener('click', () => setAr(b.dataset.m, b)));
+  on('#share', (e) => setAr('12h', e.currentTarget, 'これから12時間、みんなに見せます。いつでも取り消せます。'));
+  on('#stop', (e) => setAr('off', e.currentTarget, '見せるのをやめました。'));
   if (arOn) {
     const tick = setInterval(() => {
       const t = remaining(kc.arUntil);
       if (!t) { clearInterval(tick); return start(); }
       const left = $('#left'); if (left) left.textContent = t;
+      const bar = $('#sbar'); if (bar) bar.style.width = `${Math.round(leftRatio(kc.arUntil) * 100)}%`;
     }, 30000);
     cleanup.push(() => clearInterval(tick));
   }
