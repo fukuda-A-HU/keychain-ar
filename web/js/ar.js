@@ -475,7 +475,6 @@ function makeOutlineFit(vrm) {
 }
 
 async function runWindow({ vrmP, motionsP }) {
-  const { startFaceTrack } = await import('./face-track.js');
   const vrm = await vrmP;
   const motions = await motionsP;
   document.body.classList.add('window-mode');
@@ -520,16 +519,40 @@ async function runWindow({ vrmP, motionsP }) {
   setupMotionChips(motions);
   stage.warm(renderer, camera).then(setupSceneChips);
 
-  msg('内カメラを起動しています…');
+  // 最初は正面から見た形で止めておく。「頭に追従」を押したときだけ内カメラと顔の検出を読み込んで動かす
+  msg('');
   const flip = params.get('flip') === '1';
-  let face = null;
-  try {
-    face = await startFaceTrack({ screen, flip });
-    msg('');
-  } catch (e) {
-    if (e.name === 'NotAllowedError') throw e;
-    console.warn('顔の追跡が使えません', e);
-    msg('顔の追跡を使えないので、正面から見た形で表示しています');
+  let face = null, starting = false;
+  const followBtn = $('follow');
+  function setFollow(on) {
+    followBtn.textContent = on ? '追従を止める' : '頭に追従';
+    followBtn.classList.toggle('on', on);
+    followBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+  async function toggleFollow() {
+    if (starting) return;
+    if (face) { face.stop(); face = null; lostShown = false; msg(''); setFollow(false); return; }
+    starting = true;
+    followBtn.disabled = true;
+    msg('内カメラを起動しています…');
+    try {
+      const { startFaceTrack } = await import('./face-track.js');
+      face = await startFaceTrack({ screen, flip });
+      msg('');
+      setFollow(true);
+    } catch (e) {
+      console.warn('顔の追跡が使えません', e);
+      msg(e.name === 'NotAllowedError' ? '頭の動きに合わせるには、カメラの使用を許可してください' : '顔の追跡を使えません');
+      setTimeout(() => { if (!face) msg(''); }, 4000);
+    } finally {
+      starting = false;
+      followBtn.disabled = false;
+    }
+  }
+  if (followBtn) {
+    setFollow(false);
+    followBtn.classList.remove('hidden');
+    followBtn.addEventListener('click', toggleFollow);
   }
 
   // 目の位置（見えないときは正面 35cm に戻す）
