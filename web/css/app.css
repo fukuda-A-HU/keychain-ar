@@ -193,7 +193,6 @@ button.ar-btn { border: 0; font: inherit; font-size: 17px; font-weight: 700; cur
 .phead { display: flex; align-items: flex-start; gap: 10px; }
 .phead .pname { flex: 1; min-width: 0; }
 .edit-btn { flex: none; margin-top: 4px; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); background: #fff; font-size: 14px; color: var(--text); }
-.osec { font-size: 13px; font-weight: 700; color: var(--muted); margin: 6px 0 -8px; }
 .opanel { background: #fff; border-radius: 18px; padding: 16px 18px; box-shadow: 0 1px 2px rgba(28,27,34,.06), 0 4px 14px rgba(28,27,34,.06); display: flex; flex-direction: column; gap: 12px; }
 .opanel.on { box-shadow: 0 0 0 2px var(--accent), 0 4px 14px rgba(91,63,224,.16); }
 .opanel p { margin: 2px 0 0; }

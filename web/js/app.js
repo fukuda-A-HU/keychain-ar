@@ -813,7 +813,6 @@ function ownerScreen(kc, count) {
       <div class="phead"><div class="pname">${h(kc.name || '（名前なし）')}</div><button class="edit-btn" id="edit" type="button">${ICON_PEN}編集</button></div>
       ${kc.comment ? `<p class="pcomment">${h(kc.comment)}</p>` : ''}
       ${kc.links.length ? `<div class="plinks">${kc.links.map((l) => plink(l)).join('')}</div>` : ''}
-      <div class="osec">持ち主だけに見えています</div>
       ${todo.length ? `<section class="opanel"><div class="big-s">みんなにキャラを見せる</div><p class="muted small">見せるには、先にこれを済ませてください。</p><div class="row wrap todo">${todo.join('')}</div></section>` : ''}
       <div class="omenu">
         ${row('chara', kc.character ? 'キャラを変える' : 'キャラを選ぶ', kc.character ? `今は ${kc.character.name}` : '', kc.character ? `<img src="${h(kc.character.thumb)}" alt="">` : '')}
