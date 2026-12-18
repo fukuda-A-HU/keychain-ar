@@ -19,7 +19,7 @@ const XR_SRC = './vendor/8thwall/xr.js';
 const XR_TIMEOUT = 20000;
 
 // 背景の選択（ボタンで切り替え。キャラを出し直しても選んだものを使う）
-const sceneSel = { key: 'box', stage: null };
+const sceneSel = { key: 'e', stage: null }; // 最初は白いスタジオ
 // 調べるための切り替え（URL に付ける）。bg=0 は背景の仕組みを丸ごと使わない、dbg=1 は画面の左上に様子を出す
 const NO_BG = params.get('bg') === '0';
 const DBG = params.get('dbg') === '1';
